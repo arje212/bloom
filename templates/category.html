@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+{% block title %}BloomAR — Choose Occasion{% endblock %}
+
+{% block extra_head %}
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --cream:#fff8f0;
+  --ink:#1a0c0f;
+  --pink:#FF5C8A;
+  --pink-soft:rgba(255,92,138,.15);
+  --gold:#c9a84c;
+  --mint:#A8E6CF;
+  --lavender:#c9b8e8;
+  --peach:#ffb347;
+}
+
+html,body{
+  height:100%;
+  background:var(--ink);
+  font-family:'DM Sans',sans-serif;
+  color:#fff;
+  overflow:hidden;
+}
+
+/* ── Animated background ── */
+.bg{
+  position:fixed;inset:0;z-index:0;
+  background:radial-gradient(ellipse at 20% 20%, rgba(255,92,138,.07) 0%, transparent 55%),
+             radial-gradient(ellipse at 80% 80%, rgba(131,56,236,.06) 0%, transparent 55%),
+             radial-gradient(ellipse at 50% 50%, rgba(201,168,76,.04) 0%, transparent 60%),
+             linear-gradient(160deg,#0d0407 0%,#1a0a0f 40%,#0d0407 100%);
+}
+.bg-petals{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+}
+.petal{
+  position:absolute;
+  width:6px;height:6px;
+  border-radius:50% 0 50% 0;
+  opacity:0;
+  animation:fall linear infinite;
+}
+@keyframes fall{
+  0%{transform:translateY(-20px) rotate(0deg);opacity:0}
+  10%{opacity:.4}
+  90%{opacity:.2}
+  100%{transform:translateY(110vh) rotate(720deg);opacity:0}
+}
+
+/* ── Main layout ── */
+.page{
+  position:relative;z-index:1;
+  height:100vh;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:24px 20px;
+  gap:0;
+}
+
+/* ── Header ── */
+.header{
+  text-align:center;
+  margin-bottom:32px;
+  animation:fadeUp .8s ease both;
+}
+.logo-mark{
+  font-size:38px;
+  display:block;
+  margin-bottom:8px;
+  animation:bloom 1.2s ease both;
+}
+@keyframes bloom{
+  0%{transform:scale(0.3) rotate(-20deg);opacity:0}
+  60%{transform:scale(1.15) rotate(5deg)}
+  100%{transform:scale(1) rotate(0deg);opacity:1}
+}
+.brand{
+  font-family:'Cormorant Garamond',serif;
+  font-size:32px;
+  font-weight:300;
+  letter-spacing:6px;
+  color:#fff;
+  text-transform:uppercase;
+}
+.brand span{color:var(--pink);}
+.tagline{
+  font-size:12px;
+  color:rgba(255,255,255,.35);
+  letter-spacing:3px;
+  text-transform:uppercase;
+  margin-top:6px;
+  font-weight:300;
+}
+
+/* ── Prompt text ── */
+.prompt{
+  font-family:'Cormorant Garamond',serif;
+  font-size:20px;
+  font-weight:300;
+  font-style:italic;
+  color:rgba(255,255,255,.6);
+  text-align:center;
+  margin-bottom:28px;
+  letter-spacing:.5px;
+  animation:fadeUp .8s .2s ease both;
+}
+
+/* ── Category grid ── */
+.grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+  width:100%;
+  max-width:400px;
+  animation:fadeUp .8s .3s ease both;
+}
+
+.card{
+  position:relative;
+  border-radius:20px;
+  padding:22px 16px 20px;
+  cursor:pointer;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.08);
+  background:rgba(255,255,255,.04);
+  backdrop-filter:blur(10px);
+  transition:transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease, border-color .25s ease;
+  text-align:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.card::before{
+  content:'';
+  position:absolute;inset:0;
+  border-radius:20px;
+  opacity:0;
+  transition:opacity .25s ease;
+}
+.card:hover,
+.card:active{
+  transform:translateY(-4px) scale(1.02);
+}
+.card:hover::before,
+.card:active::before{
+  opacity:1;
+}
+
+/* Anniversary — deep rose */
+.card-anniversary{border-color:rgba(255,92,138,.2);}
+.card-anniversary::before{background:radial-gradient(ellipse at 50% 0%, rgba(255,92,138,.18), transparent 70%);}
+.card-anniversary:hover{box-shadow:0 12px 40px rgba(255,92,138,.2);border-color:rgba(255,92,138,.5);}
+
+/* Birthday — warm gold */
+.card-birthday{border-color:rgba(255,179,71,.2);}
+.card-birthday::before{background:radial-gradient(ellipse at 50% 0%, rgba(255,179,71,.18), transparent 70%);}
+.card-birthday:hover{box-shadow:0 12px 40px rgba(255,179,71,.2);border-color:rgba(255,179,71,.5);}
+
+/* Valentine — crimson */
+.card-valentine{border-color:rgba(220,50,80,.2);}
+.card-valentine::before{background:radial-gradient(ellipse at 50% 0%, rgba(220,50,80,.2), transparent 70%);}
+.card-valentine:hover{box-shadow:0 12px 40px rgba(220,50,80,.25);border-color:rgba(220,50,80,.5);}
+
+/* Wedding — ivory gold */
+.card-wedding{border-color:rgba(201,168,76,.2);}
+.card-wedding::before{background:radial-gradient(ellipse at 50% 0%, rgba(201,168,76,.18), transparent 70%);}
+.card-wedding:hover{box-shadow:0 12px 40px rgba(201,168,76,.2);border-color:rgba(201,168,76,.5);}
+
+.card-emoji{
+  font-size:36px;
+  display:block;
+  margin-bottom:10px;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+.card:hover .card-emoji{transform:scale(1.2) rotate(5deg);}
+
+.card-title{
+  font-family:'Cormorant Garamond',serif;
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:.5px;
+  color:#fff;
+  display:block;
+  margin-bottom:4px;
+}
+.card-sub{
+  font-size:10px;
+  color:rgba(255,255,255,.35);
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  font-weight:300;
+}
+
+/* Color accents per card */
+.card-anniversary .card-title{color:#FF8FAB;}
+.card-birthday .card-title{color:#FFD080;}
+.card-valentine .card-title{color:#FF6B7A;}
+.card-wedding .card-title{color:#E8D28A;}
+
+/* ── Skip button ── */
+.skip{
+  margin-top:24px;
+  font-size:12px;
+  color:rgba(255,255,255,.25);
+  letter-spacing:1.5px;
+  text-transform:uppercase;
+  cursor:pointer;
+  padding:8px 20px;
+  border:none;background:none;
+  transition:color .2s;
+  animation:fadeUp .8s .5s ease both;
+}
+.skip:hover{color:rgba(255,255,255,.5);}
+
+@keyframes fadeUp{
+  from{opacity:0;transform:translateY(20px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* ── Ripple on select ── */
+.ripple{
+  position:absolute;
+  border-radius:50%;
+  transform:scale(0);
+  background:rgba(255,255,255,.2);
+  animation:ripple .6s ease-out forwards;
+  pointer-events:none;
+}
+@keyframes ripple{
+  to{transform:scale(4);opacity:0}
+}
+
+/* ── Transition out ── */
+.page.exit{
+  animation:exitPage .5s ease forwards;
+}
+@keyframes exitPage{
+  to{opacity:0;transform:scale(1.04)}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="bg"></div>
+
+<!-- Falling petals -->
+<div class="bg-petals" id="petals"></div>
+
+<div class="page" id="page">
+
+  <!-- Header -->
+  <div class="header">
+    <span class="logo-mark">💐</span>
+    <div class="brand">Bloom<span>AR</span></div>
+    <div class="tagline">Flower Bouquet Designer</div>
+  </div>
+
+  <p class="prompt">What's the occasion?</p>
+
+  <!-- Category grid -->
+  <div class="grid">
+
+    <div class="card card-anniversary" onclick="selectCategory('Anniversary', this)">
+      <span class="card-emoji">🌹</span>
+      <span class="card-title">Anniversary</span>
+      <span class="card-sub">Timeless love</span>
+    </div>
+
+    <div class="card card-birthday" onclick="selectCategory('Birthday', this)">
+      <span class="card-emoji">🌻</span>
+      <span class="card-title">Birthday</span>
+      <span class="card-sub">Celebrate joy</span>
+    </div>
+
+    <div class="card card-valentine" onclick="selectCategory('Valentine\'s', this)">
+      <span class="card-emoji">💝</span>
+      <span class="card-title">Valentine's</span>
+      <span class="card-sub">With all my heart</span>
+    </div>
+
+    <div class="card card-wedding" onclick="selectCategory('Wedding', this)">
+      <span class="card-emoji">🤍</span>
+      <span class="card-title">Wedding</span>
+      <span class="card-sub">Forever begins</span>
+    </div>
+
+  </div>
+
+  <button class="skip" onclick="selectCategory('Custom', null)">Skip — design freely</button>
+
+</div>
+
+<script>
+// ── Falling petals ──
+const petalColors = ['#FF8FAB','#FFD080','#E8D28A','#c9b8e8','#A8E6CF','#FF6B7A'];
+const petalContainer = document.getElementById('petals');
+for(let i=0;i<22;i++){
+  const p=document.createElement('div');
+  p.className='petal';
+  p.style.cssText=`
+    left:${Math.random()*100}%;
+    width:${4+Math.random()*6}px;
+    height:${4+Math.random()*6}px;
+    background:${petalColors[Math.floor(Math.random()*petalColors.length)]};
+    animation-duration:${6+Math.random()*10}s;
+    animation-delay:${Math.random()*8}s;
+    opacity:0;
+    border-radius:${Math.random()>.5?'50% 0 50% 0':'50%'};
+  `;
+  petalContainer.appendChild(p);
+}
+
+// ── Category select ──
+function selectCategory(category, cardEl) {
+  // Ripple effect
+  if(cardEl){
+    const r=document.createElement('div');
+    r.className='ripple';
+    const rect=cardEl.getBoundingClientRect();
+    const size=Math.max(rect.width,rect.height)*2;
+    r.style.cssText=`width:${size}px;height:${size}px;left:${rect.width/2-size/2}px;top:${rect.height/2-size/2}px`;
+    cardEl.appendChild(r);
+  }
+
+  // Store chosen category
+  try{
+    let bouquet = JSON.parse(sessionStorage.getItem('bloomar_current')||'null');
+    if(!bouquet){ bouquet = {id:'b-'+Date.now(), flowers:[], ribbon:null, wrapper:null}; }
+    bouquet.category = category;
+    sessionStorage.setItem('bloomar_current', JSON.stringify(bouquet));
+  }catch(e){}
+
+  // Animate out then navigate
+  setTimeout(()=>{
+    document.getElementById('page').classList.add('exit');
+    setTimeout(()=>{ window.location.href='/camera/'; }, 450);
+  }, cardEl ? 200 : 0);
+}
+</script>
+{% endblock %}
