@@ -2,8 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/>
 <title>{% block title %}BloomAR{% endblock %}</title>
+
+{% load static %}
+
+<!-- PWA Manifest -->
+<link rel="manifest" href="{% static 'manifest.json' %}">
+
+<!-- Theme color (Android browser bar) -->
+<meta name="theme-color" content="#FF5C8A">
+
+<!-- iOS / Safari PWA support -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BloomAR">
+<link rel="apple-touch-icon" href="{% static 'icons/icon-192.png' %}">
+
+<!-- Favicon -->
+<link rel="icon" type="image/png" href="{% static 'icons/icon-96.png' %}">
+
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <style>
@@ -51,6 +69,8 @@ a{text-decoration:none;color:inherit}
   position:fixed;top:0;left:0;right:0;z-index:100;
   display:flex;align-items:center;justify-content:space-between;
   padding:16px 20px;
+  /* safe area for iPhone notch */
+  padding-top:max(16px, env(safe-area-inset-top));
   background:linear-gradient(to bottom,rgba(13,4,7,.9),transparent);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
 }
@@ -69,6 +89,109 @@ a{text-decoration:none;color:inherit}
 {% block extra_head %}{% endblock %}
 </head>
 <body>
+
+<!-- PWA Install Banner (Android Chrome — shows "Add to Home Screen") -->
+<div id="pwa-install-banner" style="
+  display:none;position:fixed;bottom:0;left:0;right:0;z-index:9998;
+  background:linear-gradient(to top,rgba(13,4,7,.98),rgba(26,8,15,.97));
+  border-top:1px solid rgba(255,92,138,.3);
+  padding:16px 20px;
+  padding-bottom:max(16px,env(safe-area-inset-bottom));
+  align-items:center;gap:14px;
+  backdrop-filter:blur(12px);
+">
+  <img src="{% static 'icons/icon-72.png' %}"
+       style="width:44px;height:44px;border-radius:10px;flex-shrink:0;" alt="BloomAR">
+  <div style="flex:1">
+    <div style="font-weight:700;font-size:14px;color:#fff;">Install BloomAR</div>
+    <div style="font-size:12px;color:rgba(255,255,255,.45);margin-top:2px;">
+      Add to your home screen for the best experience
+    </div>
+  </div>
+  <button onclick="installPWA()" style="
+    background:linear-gradient(135deg,#FF5C8A,#ff8fab);
+    color:#fff;border:none;padding:10px 18px;
+    border-radius:20px;font-weight:700;font-size:13px;
+    cursor:pointer;white-space:nowrap;flex-shrink:0;
+  ">Install</button>
+  <button onclick="dismissInstallBanner()" style="
+    background:none;border:none;color:rgba(255,255,255,.3);
+    font-size:20px;cursor:pointer;padding:0 4px;flex-shrink:0;
+  ">✕</button>
+</div>
+
 {% block body %}{% endblock %}
+
+<!-- PWA Scripts -->
+<script>
+// ── Register Service Worker ────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/service-worker.js', { scope: '/' })
+      .then(reg => {
+        reg.addEventListener('updatefound', () => {
+          const sw = reg.installing;
+          sw.addEventListener('statechange', () => {
+            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateToast();
+            }
+          });
+        });
+      })
+      .catch(err => console.warn('[BloomAR SW]', err));
+  });
+}
+
+// ── Install Prompt ─────────────────────────────────────────────────────
+let _installPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  _installPrompt = e;
+  const dismissed = localStorage.getItem('pwa_dismissed');
+  if (dismissed && Date.now() < parseInt(dismissed)) return;
+  setTimeout(() => {
+    const b = document.getElementById('pwa-install-banner');
+    if (b) b.style.display = 'flex';
+  }, 3000);
+});
+
+function installPWA() {
+  if (!_installPrompt) return;
+  _installPrompt.prompt();
+  _installPrompt.userChoice.then(() => {
+    _installPrompt = null;
+    const b = document.getElementById('pwa-install-banner');
+    if (b) b.style.display = 'none';
+  });
+}
+
+function dismissInstallBanner() {
+  const b = document.getElementById('pwa-install-banner');
+  if (b) b.style.display = 'none';
+  localStorage.setItem('pwa_dismissed', Date.now() + 7*24*60*60*1000);
+}
+
+window.addEventListener('appinstalled', () => {
+  const b = document.getElementById('pwa-install-banner');
+  if (b) b.style.display = 'none';
+});
+
+// ── Update Toast ───────────────────────────────────────────────────────
+function showUpdateToast() {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);' +
+    'background:#1a0c0f;border:1px solid rgba(255,92,138,.4);color:#fff;' +
+    'padding:12px 20px;border-radius:16px;z-index:9999;font-size:13px;' +
+    'display:flex;align-items:center;gap:12px;box-shadow:0 4px 20px rgba(0,0,0,.5);white-space:nowrap;';
+  t.innerHTML = '<span>💐 New version available!</span>' +
+    '<button onclick="location.reload()" style="background:#FF5C8A;border:none;color:#fff;' +
+    'padding:6px 14px;border-radius:10px;cursor:pointer;font-weight:700;">Update</button>' +
+    '<button onclick="this.closest(\'div\').remove()" style="background:none;border:none;' +
+    'color:rgba(255,255,255,.4);cursor:pointer;font-size:16px;">✕</button>';
+  document.body.appendChild(t);
+}
+</script>
 </body>
 </html>

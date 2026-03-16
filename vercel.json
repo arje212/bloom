@@ -8,6 +8,19 @@
   ],
   "routes": [
     {
+      "src": "/service-worker.js",
+      "dest": "config/wsgi.py",
+      "headers": {
+        "Content-Type": "application/javascript",
+        "Cache-Control": "no-cache, no-store, must-revalidate",
+        "Service-Worker-Allowed": "/"
+      }
+    },
+    {
+      "src": "/static/(.*)",
+      "dest": "config/wsgi.py"
+    },
+    {
       "src": "/(.*)",
       "dest": "config/wsgi.py"
     }

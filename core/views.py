@@ -1,12 +1,15 @@
 import json
 import random
 import io
+import os
 import numpy as np
 from PIL import Image
 from django.shortcuts import render
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+from django.views.decorators.cache import never_cache
+from django.conf import settings
 
 # ─────────────────────────────────────────────
 #  Page views
@@ -15,6 +18,28 @@ def home(request):        return render(request, 'home.html')
 def camera(request):      return render(request, 'camera.html')
 def editor(request):      return render(request, 'editor.html')
 def ar_preview(request):  return render(request, 'ar_preview.html')
+def category(request):    return render(request, 'category.html')
+
+
+# ─────────────────────────────────────────────
+#  PWA — Service Worker (must be served from root /)
+# ─────────────────────────────────────────────
+@never_cache
+def service_worker(request):
+    sw_path = os.path.join(settings.BASE_DIR, 'static', 'js', 'service-worker.js')
+    try:
+        with open(sw_path, 'r') as f:
+            content = f.read()
+    except FileNotFoundError:
+        content = "// service-worker.js not found — check static/js/ folder"
+    return HttpResponse(
+        content,
+        content_type='application/javascript',
+        headers={
+            'Service-Worker-Allowed': '/',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+        }
+    )
 
 
 # ─────────────────────────────────────────────
@@ -90,11 +115,11 @@ def detect_flower_by_color(image_bytes: bytes):
     hue, sat, val = rgb_to_hsv(pixels)
 
     # ── Background / noise masks ──────────────────────────────────────────
-    is_white = (sat < 45)  & (val > 185)                          # paper/white bg
-    is_dark  =               (val < 25)                           # black/shadow
-    is_green = (hue >= 65)  & (hue <= 165) & (sat > 35)          # leaves/grass
+    is_white = (sat < 45)  & (val > 185)
+    is_dark  =               (val < 25)
+    is_green = (hue >= 65)  & (hue <= 165) & (sat > 35)
     is_skin  = (hue >= 5)   & (hue <= 25)  & (sat > 20) & (sat < 110) & (val > 150)
-    is_blue  = (hue >= 185) & (hue <= 260) & (sat > 40)          # clothing/bg
+    is_blue  = (hue >= 185) & (hue <= 260) & (sat > 40)
 
     valid       = ~is_white & ~is_dark & ~is_green & ~is_skin & ~is_blue
     valid_count = int(np.sum(valid))
@@ -125,7 +150,6 @@ def detect_flower_by_color(image_bytes: bytes):
     best        = max(scores, key=lambda k: scores[k][0])
     best_score, best_ratio, best_px = scores[best]
 
-    # Minimum threshold
     if best_ratio < 0.04 and best_px < 6:
         print(f"[detect] Score too low ({best_score:.3f}), fallback.")
         return None
