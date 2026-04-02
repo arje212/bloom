@@ -57,13 +57,13 @@ def service_worker(request):
 #  FIX: Rose priority raised to 10, Sunflower lowered to 8
 # ─────────────────────────────────────────────
 FLOWER_COLORS = [
-    ("Rose",      [(0, 15), (340, 360)],   130,  40, 240, 10),  # FIX: priority 8→10, wider range
-    ("Sunflower", [(25, 65)],              120, 120, 255,  8),  # FIX: priority 10→8
-    ("Lily",      [(10, 28)],              120, 100, 255,  9),
-    ("Hibiscus",  [(0, 12), (348, 360)],   150,  30, 180,  7),
-    ("Tulip",     [(300, 345)],             90,  80, 255,  6),
-    ("Cosmos",    [(280, 320)],             80,  70, 255,  5),
-    ("Orchid",    [(250, 280)],             70,  60, 255,  4),
+    ("Rose",      [(0, 12), (348, 360)],   110,  50, 255, 11),
+    ("Sunflower", [(22, 68)],               90, 110, 255, 10),
+    ("Tulip",     [(320, 347)],             70,  85, 255,  9),
+    ("Hibiscus",  [(12, 24)],              110,  60, 230,  6),
+    ("Lily",      [(24, 42)],               60, 120, 255,  5),
+    ("Cosmos",    [(285, 319)],             70,  70, 255,  7),
+    ("Orchid",    [(250, 284)],             60,  60, 255,  6),
 ]
 
 FLOWER_MAP = {
@@ -94,6 +94,7 @@ FALLBACK_RESULT = {
 # ─────────────────────────────────────────────
 def rgb_to_hsv(p):
     """p: (H,W,3) float32 0-1. Returns hue 0-360, sat 0-255, val 0-255."""
+    np, _ = _load_detection_dependencies()
     r, g, b   = p[:,:,0], p[:,:,1], p[:,:,2]
     maxc      = np.maximum(np.maximum(r, g), b)
     delta     = maxc - np.minimum(np.minimum(r, g), b)
@@ -119,9 +120,9 @@ def detect_flower_by_color(image_bytes: bytes):
     # ── Crop center 55% — ignore edges (background, hands, clothing) ──────
     w, h   = img.size
     cx, cy = w // 2, h // 2
-    cw, ch = int(w * 0.55), int(h * 0.55)
+    cw, ch = int(w * 0.40), int(h * 0.40)
     img    = img.crop((cx - cw//2, cy - ch//2, cx + cw//2, cy + ch//2))
-    img    = img.resize((150, 150), Image.LANCZOS)
+    img    = img.resize((160, 160), Image.LANCZOS)
 
     pixels = np.array(img, dtype=np.float32) / 255.0
     hue, sat, val = rgb_to_hsv(pixels)
@@ -143,14 +144,20 @@ def detect_flower_by_color(image_bytes: bytes):
     print(f"[detect] valid px={valid_count} | white={int(np.sum(is_white))} "
           f"green={int(np.sum(is_green))} skin={int(np.sum(is_skin))} blue={int(np.sum(is_blue))}")
 
-    if valid_count < 80:
+    if valid_count < 24:
         return None
 
     vh = hue[valid]
     vs = sat[valid]
     vv = val[valid]
 
-    # ── Score each flower ─────────────────────────────────────────────────
+    # Dominant hue snapshot for color-family routing
+    hue_bins = (vh // 6).astype(np.int16)
+    hue_unique, hue_counts = np.unique(hue_bins, return_counts=True)
+    dom_hue = float(hue_unique[np.argmax(hue_counts)] * 6) if len(hue_unique) else 0.0
+    dom_sat = float(np.median(vs)) if len(vs) else 0.0
+    dom_val = float(np.median(vv)) if len(vv) else 0.0
+
     scores = {}
     for name, hue_ranges, sat_min, val_min, val_max, priority in FLOWER_COLORS:
         in_hue = np.zeros(valid_count, dtype=bool)
@@ -164,9 +171,24 @@ def detect_flower_by_color(image_bytes: bytes):
     print("[detect] scores:", {k: f"{v[0]:.3f}(r={v[1]:.3f},px={v[2]})" for k,v in top})
 
     best        = max(scores, key=lambda k: scores[k][0])
+    if (dom_hue <= 12 or dom_hue >= 348) and dom_sat >= 100:
+        best = "Rose"
+    elif 22 <= dom_hue <= 68 and dom_sat >= 80 and dom_val >= 110:
+        best = "Sunflower"
+    elif 320 <= dom_hue <= 347 and dom_sat >= 65:
+        best = "Tulip"
+    elif 285 <= dom_hue < 320 and dom_sat >= 65:
+        best = "Cosmos"
+    elif 250 <= dom_hue < 285 and dom_sat >= 55:
+        best = "Orchid"
+    elif 12 < dom_hue < 24 and dom_sat >= 100:
+        best = "Hibiscus"
+    elif 24 <= dom_hue < 42 and dom_sat >= 55:
+        best = "Lily"
+
     best_score, best_ratio, best_px = scores[best]
 
-    if best_ratio < 0.04 and best_px < 6:
+    if best_ratio < 0.02 and best_px < 3:
         print(f"[detect] Score too low ({best_score:.3f}), fallback.")
         return None
 

@@ -340,15 +340,15 @@ body{
 <script>
 // ── Flower info map ──
 const FLOWER_INFO = {
-  Rose:       { glb:'{% static "flowers/rose.glb" %}',                        emoji:'🌹', accent:'#FF0000' },
-  Tulip:      { glb:'{% static "flowers/a_pink_tulip..glb" %}',               emoji:'🌷', accent:'#FF69B4' },
-  Sunflower:  { glb:'{% static "flowers/sunflower.glb" %}',                   emoji:'🌻', accent:'#FFD700' },
-  Daisy:      { glb:'{% static "flowers/classical_rhyme_daisy.glb" %}',       emoji:'🌼', accent:'#FFFFFF' },
-  Orchid:     { glb:'{% static "flowers/white_eternal_spring_daisy.glb" %}',  emoji:'🪷', accent:'#DA70D6' },
-  Wildflower: { glb:'{% static "flowers/sunflower.glb" %}',                   emoji:'🌸', accent:'#FF8C00' },
-  Hibiscus:   { glb:'{% static "flowers/rose.glb" %}',                        emoji:'🌺', accent:'#E53935' },
-  Lily:       { glb:'{% static "flowers/sunflower.glb" %}',                   emoji:'💐', accent:'#FF8A65' },
-  Cosmos:     { glb:'{% static "flowers/white_eternal_spring_daisy.glb" %}',  emoji:'🌸', accent:'#AB47BC' },
+  Rose:       { glb:'{% static "flowers/rose.glb" %}',                        emoji:'🌹', accent:'#FF0000', scale:1.05, y:35, fit:1.35 },
+  Tulip:      { glb:'{% static "flowers/a_pink_tulip..glb" %}',               emoji:'🌷', accent:'#FF69B4', scale:0.58, y:90, fit:1.05 },
+  Sunflower:  { glb:'{% static "flowers/sunflower.glb" %}',                   emoji:'🌻', accent:'#FFD700', scale:0.62, y:70, fit:1.10 },
+  Daisy:      { glb:'{% static "flowers/classical_rhyme_daisy.glb" %}',       emoji:'🌼', accent:'#FFFFFF', scale:0.56, y:80, fit:1.00 },
+  Orchid:     { glb:'{% static "flowers/white_eternal_spring_daisy.glb" %}',  emoji:'🪷', accent:'#DA70D6', scale:0.58, y:80, fit:1.05 },
+  Wildflower: { glb:'{% static "flowers/sunflower.glb" %}',                   emoji:'🌸', accent:'#FF8C00', scale:0.58, y:80, fit:1.05 },
+  Hibiscus:   { glb:'{% static "flowers/rose.glb" %}',                        emoji:'🌺', accent:'#E53935', scale:0.95, y:45, fit:1.25 },
+  Lily:       { glb:'{% static "flowers/sunflower.glb" %}',                   emoji:'💐', accent:'#FF8A65', scale:0.56, y:80, fit:1.00 },
+  Cosmos:     { glb:'{% static "flowers/white_eternal_spring_daisy.glb" %}',  emoji:'🌸', accent:'#AB47BC', scale:0.58, y:80, fit:1.05 },
 };
 
 // Always try WebGL for AR — this IS an AR app
@@ -420,21 +420,22 @@ function startARLoop() {
   function loop() {
     arAnimId = requestAnimationFrame(loop);
     if (flower3D && arActive) {
-      // Auto-rotate slowly when not being touched
-      // Gyroscope rotation — moves with camera, no auto-rotate
+      // Follow the device orientation when available, otherwise use desktop orbit fallback.
       if (gyroEnabled) {
-        flower3D.rotation.y = gyroAlpha;
-        // Keep X tilt so petals face camera, add small gyro X offset
-        flower3D.rotation.x = Math.PI / 5 + gyroBeta * 0.3;
+        flower3D.rotation.y = arRotY + gyroAlpha;
+        flower3D.rotation.x = Math.PI / 5 + gyroBeta * 0.55;
+        flower3D.rotation.z = gyroGamma * 0.18;
       } else {
-        // Desktop: keep facing front, rotate button controls Y
-        flower3D.rotation.x = Math.PI / 5;
+        flower3D.rotation.x = Math.PI / 5 + desktopOrbitPitch;
         flower3D.rotation.y = arRotY;
+        flower3D.rotation.z = 0;
       }
       // Apply screen-space position as world offset
       const aspect = window.innerWidth / window.innerHeight;
-      flower3D.position.x = (arX / window.innerWidth)  * 4 * aspect;
-      flower3D.position.y = -(arY / window.innerHeight) * 4;
+      const gyroPosX = gyroEnabled ? gyroGamma * 1.35 : 0;
+      const gyroPosY = gyroEnabled ? (-gyroBeta * 1.15) : 0;
+      flower3D.position.x = (arX / window.innerWidth)  * 4 * aspect + gyroPosX;
+      flower3D.position.y = -(arY / window.innerHeight) * 4 + gyroPosY;
       flower3D.scale.setScalar(arScale);
     }
     arRenderer && arRenderer.render(scene, arCamera);
@@ -500,6 +501,12 @@ function setupARTouchControls(canvas) {
     mx = e.clientX - arDragOffX; my = e.clientY - arDragOffY;
   });
   canvas.addEventListener('mousemove', e => {
+    if (!gyroEnabled) {
+      const nx = (e.clientX / window.innerWidth) - 0.5;
+      const ny = (e.clientY / window.innerHeight) - 0.5;
+      arRotY = nx * Math.PI * 0.55;
+      desktopOrbitPitch = ny * 0.55;
+    }
     if (!mouseDrag || !arActive) return;
     arDragOffX = e.clientX - mx; arDragOffY = e.clientY - my;
     arX = arDragOffX; arY = arDragOffY;
@@ -513,10 +520,9 @@ function setupARTouchControls(canvas) {
 
 function create3DFlower(flowerType) {
   const info = FLOWER_INFO[flowerType] || FLOWER_INFO['Wildflower'];
-
   // Reset position to center
-  arX = 0; arY = 180; arDragOffX = 0; arDragOffY = 180;
-  arScale = 0.09; arRotY = 0;
+  arX = 0; arY = info.y ?? 110; arDragOffX = 0; arDragOffY = arY;
+  arScale = info.scale ?? 0.36; arRotY = 0; desktopOrbitPitch = 0;
 
   if (!USE_WEBGL || !gltfLoader3D) {
     // Pure emoji fallback if no WebGL at all
@@ -535,7 +541,7 @@ function create3DFlower(flowerType) {
       const model = gltf.scene.clone(true);
       const box3 = new THREE.Box3().setFromObject(model);
       const sz3  = box3.getSize(new THREE.Vector3());
-      const ns   = 0.4 / Math.max(sz3.x, sz3.y, sz3.z);
+      const ns   = (0.4 / Math.max(sz3.x, sz3.y, sz3.z)) * (info.fit || 1);
       model.scale.setScalar(ns);
       const ctr = box3.getCenter(new THREE.Vector3()).multiplyScalar(ns);
       // Lower the model so stem goes below, flower head is in upper half
@@ -554,8 +560,10 @@ function create3DFlower(flowerType) {
         document.addEventListener('touchstart', requestGyroPermission, { once: true });
       }
 
-      // Hide emoji overlay — 3D model is showing!
-      document.getElementById('ar-flower-overlay').classList.remove('visible');
+      // Keep fallback visible only until the renderer is definitely active.
+      requestAnimationFrame(() => {
+        document.getElementById('ar-flower-overlay').classList.remove('visible');
+      });
 
       // Make canvas interactive now that flower is loaded
       document.getElementById('ar-canvas').style.pointerEvents = 'auto';
@@ -593,10 +601,13 @@ function addModelToScene(model) {
 // ── Gyroscope / Device Orientation for AR rotation ──
 let gyroAlpha = 0, gyroBeta = 0, gyroGamma = 0;
 let gyroEnabled = false;
-let lastGyroAlpha = null, lastGyroBeta = null;
+let lastGyroAlpha = null, lastGyroBeta = null, lastGyroGamma = null;
+let gyroStarted = false;
+let desktopOrbitPitch = 0;
 
 function initGyroscope() {
   if (!window.DeviceOrientationEvent) return;
+  if (gyroStarted) return;
 
   // iOS 13+ requires permission
   if (typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -607,6 +618,8 @@ function initGyroscope() {
 }
 
 function startGyroListener() {
+  if (gyroStarted) return;
+  gyroStarted = true;
   window.addEventListener('deviceorientation', e => {
     if (e.alpha === null && e.beta === null) return;
     gyroEnabled = true;
@@ -617,7 +630,11 @@ function startGyroListener() {
     const gamma = e.gamma || 0;
 
     // Use alpha (compass heading) for Y rotation, beta (tilt fwd/back) for X
-    if (lastGyroAlpha === null) { lastGyroAlpha = alpha; lastGyroBeta = beta; }
+    if (lastGyroAlpha === null) {
+      lastGyroAlpha = alpha;
+      lastGyroBeta = beta;
+      lastGyroGamma = gamma;
+    }
 
     // Delta from initial position
     let deltaAlpha = alpha - lastGyroAlpha;
@@ -625,8 +642,13 @@ function startGyroListener() {
     if (deltaAlpha > 180)  deltaAlpha -= 360;
     if (deltaAlpha < -180) deltaAlpha += 360;
 
-    gyroAlpha = deltaAlpha * (Math.PI / 180) * 2.0;  // Y-axis (left/right tilt)
-    gyroBeta  = (beta - lastGyroBeta) * (Math.PI / 180) * 1.2; // X-axis (fwd/back)
+    let deltaGamma = gamma - lastGyroGamma;
+    if (deltaGamma > 180)  deltaGamma -= 360;
+    if (deltaGamma < -180) deltaGamma += 360;
+
+    gyroAlpha = deltaAlpha * (Math.PI / 180) * 2.6;
+    gyroBeta  = (beta - lastGyroBeta) * (Math.PI / 180) * 1.6;
+    gyroGamma = deltaGamma * (Math.PI / 180) * 1.2;
   }, true);
 }
 
@@ -635,6 +657,8 @@ function requestGyroPermission() {
     DeviceOrientationEvent.requestPermission()
       .then(state => { if (state === 'granted') startGyroListener(); })
       .catch(() => {});
+  } else {
+    startGyroListener();
   }
 }
 function showEmojiAR(emoji, label) {
@@ -648,8 +672,8 @@ function showEmojiAR(emoji, label) {
 function rotateFlower() {
   if (gyroEnabled) {
     // Reset gyro baseline so current orientation becomes "front"
-    lastGyroAlpha = null; lastGyroBeta = null;
-    gyroAlpha = 0; gyroBeta = 0;
+    lastGyroAlpha = null; lastGyroBeta = null; lastGyroGamma = null;
+    gyroAlpha = 0; gyroBeta = 0; gyroGamma = 0;
   } else {
     arRotY += Math.PI / 4;
     if (flower3D) flower3D.rotation.y = arRotY;
@@ -671,8 +695,8 @@ function scaleDown() {
 function clearAR() {
   if (flower3D && scene) { scene.remove(flower3D); flower3D = null; }
   if (arAnimId) { cancelAnimationFrame(arAnimId); arAnimId = null; }
-  arActive = false; arX = 0; arY = 0; arScale = 0.09; arRotY = 0;
-  gyroAlpha = 0; gyroBeta = 0; lastGyroAlpha = null; lastGyroBeta = null;
+  arActive = false; arX = 0; arY = 0; arScale = 0.09; arRotY = 0; desktopOrbitPitch = 0;
+  gyroAlpha = 0; gyroBeta = 0; gyroGamma = 0; lastGyroAlpha = null; lastGyroBeta = null; lastGyroGamma = null;
   document.getElementById('ar-flower-overlay').classList.remove('visible');
   document.getElementById('arControls').classList.remove('active');
   document.getElementById('ar-canvas').style.pointerEvents = 'none';
@@ -708,20 +732,33 @@ function detectFlowerByColor(dominantColor) {
   if (!dominantColor) return 'Wildflower';
   const hex = dominantColor.toUpperCase();
   const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
-  if (r>220 && g>220 && b>220) return 'Daisy';
-  if (r>180 && g>150 && b<100 && r>b && g>b) return 'Sunflower';
-  if (r>160 && g<100 && b<100 && r>g*2 && r>b*2) return 'Rose';
-  if (r>180 && b>120 && g<r && g<b+60) return 'Tulip';
-  if (b>140 && b>r && b>g && r>100) return 'Orchid';
-  if (r>180 && g>80 && g<160 && b<100) return 'Wildflower';
-  if (r>=g && r>=b) return r>160 ? 'Rose' : 'Wildflower';
-  if (g>=r && g>=b) return 'Sunflower';
-  return 'Orchid';
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+  let hue = 0;
+  if (delta !== 0) {
+    if (max === r) hue = ((g - b) / delta) % 6;
+    else if (max === g) hue = (b - r) / delta + 2;
+    else hue = (r - g) / delta + 4;
+    hue *= 60;
+    if (hue < 0) hue += 360;
+  }
+  const sat = max === 0 ? 0 : (delta / max) * 255;
+  const val = max;
+
+  if (sat < 35 && val > 220) return 'Daisy';
+  if ((hue <= 12 || hue >= 348) && sat >= 100) return 'Rose';
+  if (hue >= 22 && hue <= 68 && sat >= 80 && val >= 110) return 'Sunflower';
+  if (hue >= 320 && hue <= 347 && sat >= 65) return 'Tulip';
+  if (hue >= 285 && hue < 320 && sat >= 65) return 'Cosmos';
+  if (hue >= 250 && hue < 285 && sat >= 55) return 'Orchid';
+  if (hue > 12 && hue < 24 && sat >= 100) return 'Hibiscus';
+  if (hue >= 24 && hue < 42 && sat >= 55) return 'Lily';
+  return 'Wildflower';
 }
 
 // ── Capture → send to backend ──
 async function capture() {
   if (isScanning) return;
+  requestGyroPermission();
   isScanning = true;
   const shutter = document.getElementById('shutter');
   const scanLine = document.getElementById('scanLine');
