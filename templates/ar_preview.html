@@ -4,156 +4,388 @@
 {% block extra_head %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-
 <style>
-body{background:#0d0407;overflow:hidden;margin:0}
-.ov-top{position:fixed;top:0;left:0;right:0;height:160px;background:linear-gradient(to bottom,rgba(8,2,5,.85),transparent);pointer-events:none;z-index:5}
-.ov-bottom{position:fixed;bottom:0;left:0;right:0;height:340px;background:linear-gradient(to top,rgba(8,2,5,.95),transparent);pointer-events:none;z-index:5}
-.live-chip{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.6);padding:6px 14px;border-radius:20px;border:1px solid rgba(255,92,138,.3);font-size:12px;font-weight:800;letter-spacing:2px}
-.live-dot{width:8px;height:8px;border-radius:50%;background:var(--pink);animation:livePulse 1.4s ease-in-out infinite}
-@keyframes livePulse{0%,100%{opacity:1}50%{opacity:.3}}
-.top-actions{display:flex;gap:8px;align-items:center}
-.save-top{display:flex;align-items:center;gap:5px;padding:8px 14px;border-radius:20px;background:linear-gradient(135deg,var(--pink),var(--pink-light));border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
-.save-top svg,.export-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.export-btn{display:flex;align-items:center;gap:5px;padding:8px 14px;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:12px;font-weight:700;cursor:pointer}
-.export-btn:hover{background:rgba(255,255,255,.18)}
-/* ── Scale bar — compact, top-right corner ── */
-.scale-bar{position:fixed;top:90px;right:16px;z-index:20;display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:8px 6px;width:44px;}
-.scale-btn{width:32px;height:32px;border-radius:8px;background:rgba(255,255,255,.1);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;font-weight:300;color:#fff}
-.scale-label{background:rgba(255,92,138,.2);color:var(--pink);font-size:10px;font-weight:700;padding:2px 4px;border-radius:6px;white-space:nowrap;text-align:center;}
+/* ═══════════════════════════════════════════
+   PWA RESET & TOKENS
+═══════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --pink:#FF5C8A;--pink-light:#FF8FAB;--pink-dim:rgba(255,92,138,.18);
+  --purple:#8338EC;--gold:#c9a84c;--mint:#06D6A0;
+  --bg:#0d0407;--surface:rgba(10,3,7,.96);--surface2:rgba(18,6,12,.98);
+  --border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.12);
+  --text:rgba(255,255,255,.9);--text-dim:rgba(255,255,255,.45);--text-faint:rgba(255,255,255,.22);
+  --r-sm:10px;--r-md:16px;--r-lg:22px;--r-xl:28px;
+  --panel-h:340px;
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-top:env(safe-area-inset-top,0px);
+}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);overflow:hidden;margin:0;
+  font-family:"DM Sans",system-ui,sans-serif;color:var(--text);
+  height:100%;height:100dvh;
+  -webkit-tap-highlight-color:transparent;
+  overscroll-behavior:none;
+  touch-action:manipulation;
+  user-select:none;
+  -webkit-user-select:none;
+}
 
-/* ── Flower toolbar — right side, vertical ── */
+/* ── Ambient BG ── */
+.scene-bg{position:fixed;inset:0;z-index:0;
+  background:radial-gradient(ellipse at 30% 40%,rgba(255,92,138,.06),transparent 60%),
+             radial-gradient(ellipse at 70% 70%,rgba(131,56,236,.05),transparent 60%),
+             linear-gradient(180deg,#0d0607,#1a0c0f 50%,#0d0607);
+}
+
+/* ── Gradient overlays ── */
+.ov-top{position:fixed;top:0;left:0;right:0;height:180px;
+  background:linear-gradient(to bottom,rgba(8,2,5,.90),transparent);
+  pointer-events:none;z-index:5}
+.ov-bottom{position:fixed;bottom:0;left:0;right:0;height:380px;
+  background:linear-gradient(to top,rgba(8,2,5,.98),rgba(8,2,5,.7),transparent);
+  pointer-events:none;z-index:5}
+
+/* ═══════════════════════════════════════════
+   TOP NAV — PWA style
+═══════════════════════════════════════════ */
+.top-nav{
+  position:fixed;top:0;left:0;right:0;z-index:30;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:calc(var(--safe-top) + 12px) 16px 12px;
+  height:calc(var(--safe-top) + 62px);
+}
+.nav-back{
+  width:40px;height:40px;border-radius:50%;
+  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.14);
+  backdrop-filter:blur(16px);display:flex;align-items:center;justify-content:center;
+  text-decoration:none;transition:background .2s;flex-shrink:0;
+}
+.nav-back:active{background:rgba(255,255,255,.18)}
+.nav-back svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.live-chip{display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(12px);
+  padding:8px 16px;border-radius:100px;
+  border:1px solid rgba(255,92,138,.25);
+  font-size:11px;font-weight:800;letter-spacing:2px;color:#fff}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--pink);animation:livePulse 1.4s ease-in-out infinite}
+@keyframes livePulse{0%,100%{opacity:1}50%{opacity:.25}}
+.nav-actions{display:flex;gap:8px}
+.nav-btn{
+  display:flex;align-items:center;gap:5px;
+  padding:9px 14px;border-radius:100px;
+  font-size:12px;font-weight:700;cursor:pointer;border:none;
+  transition:transform .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.nav-btn:active{transform:scale(.93)}
+.nav-btn-save{background:linear-gradient(135deg,var(--pink),var(--pink-light));color:#fff}
+.nav-btn-export{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16)!important;color:#fff}
+.nav-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* ═══════════════════════════════════════════
+   SCALE BAR
+═══════════════════════════════════════════ */
+.scale-bar{
+  position:fixed;top:calc(var(--safe-top) + 74px);right:14px;z-index:20;
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  background:rgba(0,0,0,.55);border:1px solid var(--border);
+  border-radius:var(--r-md);padding:8px 6px;width:42px;
+  backdrop-filter:blur(16px);
+}
+.scale-btn{
+  width:30px;height:30px;border-radius:8px;
+  background:rgba(255,255,255,.08);border:none;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:20px;font-weight:300;color:#fff;
+  transition:background .15s;
+}
+.scale-btn:active{background:rgba(255,92,138,.25)}
+.scale-label{font-size:10px;font-weight:700;color:var(--pink);
+  background:var(--pink-dim);padding:2px 4px;border-radius:6px;text-align:center}
+
+/* ═══════════════════════════════════════════
+   BOUQUET OVERLAY — FIX: transparent backgrounds
+═══════════════════════════════════════════ */
+.bouquet-overlay{
+  position:fixed;inset:0;z-index:10;
+  pointer-events:none;
+  background:transparent !important;
+}
+.bouquet-stage{
+  position:absolute;
+  pointer-events:auto;
+  transform:translate(-50%,-50%);
+  background:transparent !important;
+}
+.bouquet-inner{
+  position:relative;
+  overflow:visible;
+  background:transparent !important;
+}
+
+/* ── Flower node ── */
+.flower-node{
+  position:absolute;cursor:pointer;
+  touch-action:none;z-index:2;
+  background:transparent !important;
+}
+.flower-node canvas{display:block;border-radius:50%;touch-action:none;background:transparent !important;}
+.flower-node.selected .flower-sel-ring{
+  display:block;position:absolute;inset:-6px;border-radius:50%;
+  border:2px solid var(--pink);
+  box-shadow:0 0 16px rgba(255,92,138,.5);
+  pointer-events:none;animation:selPulse .9s ease-in-out infinite alternate;
+}
+@keyframes selPulse{from{opacity:.6}to{opacity:1}}
+.flower-sel-ring{display:none}
+.flower-img{width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;background:transparent !important;}
+.flower-emoji{width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;background:transparent !important;}
+.orbit-hint{
+  position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,.7);color:rgba(255,255,255,.55);
+  font-size:9px;font-weight:600;padding:2px 8px;border-radius:8px;
+  white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;letter-spacing:.3px;
+}
+.flower-node:hover .orbit-hint{opacity:1}
+
+/* ═══════════════════════════════════════════
+   FLOWER TOOLBAR (right side)
+═══════════════════════════════════════════ */
 .flower-toolbar{
-  position:fixed;
-  right:16px;
-  top:50%;
-  transform:translateY(-50%);
-  z-index:30;display:none;flex-direction:column;align-items:center;gap:4px;
-  background:rgba(10,3,7,.92);
-  border:1px solid rgba(255,92,138,.3);
-  border-radius:16px;padding:8px 6px;
-  backdrop-filter:blur(12px);
-  box-shadow:0 4px 24px rgba(0,0,0,.5);
-  width:48px;
+  position:fixed;right:14px;top:50%;transform:translateY(-50%);
+  z-index:40;display:none;flex-direction:column;align-items:center;gap:3px;
+  background:rgba(10,3,7,.94);border:1px solid rgba(255,92,138,.28);
+  border-radius:var(--r-lg);padding:8px 5px;width:46px;
+  backdrop-filter:blur(16px);
+  box-shadow:0 8px 32px rgba(0,0,0,.6),0 0 0 1px rgba(255,92,138,.08);
 }
 .flower-toolbar.visible{display:flex}
-.ftool-label{font-size:9px;font-weight:700;color:var(--pink);letter-spacing:.5px;text-align:center;margin-bottom:2px;}
-.ftool-sep{width:28px;height:1px;background:rgba(255,255,255,.1);margin:2px 0;}
-.ftool-btn{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.7);font-size:13px;cursor:pointer;transition:all .15s;flex-shrink:0;}
-.ftool-btn:hover{background:rgba(255,92,138,.2);border-color:rgba(255,92,138,.4);color:var(--pink)}
-.ftool-btn.active{background:rgba(255,92,138,.25);border-color:var(--pink);color:var(--pink)}
-.ftool-btn:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
-.ftool-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ftool-rot-val{font-size:9px;color:rgba(255,255,255,.4);text-align:center;}
-.ftool-layer-btn{display:flex;align-items:center;justify-content:center;width:34px;height:30px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.6);cursor:pointer;transition:all .15s;flex-shrink:0;}
-.ftool-layer-btn:hover{background:rgba(255,92,138,.2);border-color:rgba(255,92,138,.4);color:var(--pink)}
-.ftool-layer-btn:disabled{opacity:.25;cursor:not-allowed;pointer-events:none}
-.ftool-layer-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.layer-indicator{font-size:8px;color:rgba(255,255,255,.25);text-align:center;letter-spacing:.2px;}
-
-/* D-pad */
-.move-dpad{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,34px);gap:2px;}
-.move-dpad .ftool-btn{width:34px;height:34px;border-radius:8px;}
-.move-dpad .blank{width:34px;height:34px;}
-
-/* ── Responsive ── */
-@media (max-width: 480px) {
-  .flower-toolbar{ right:6px; }
-  .scale-bar{ right:6px; top:80px; }
-  .ftool-btn{ width:30px; height:30px; }
-  .ftool-layer-btn{ width:30px; height:26px; }
-  .move-dpad{ grid-template-columns:repeat(3,30px); grid-template-rows:repeat(3,30px); }
-  .move-dpad .ftool-btn{ width:30px; height:30px; }
-  .move-dpad .blank{ width:30px; height:30px; }
+.ftool-label{font-size:8px;font-weight:800;color:var(--pink);letter-spacing:.5px;text-align:center}
+.ftool-sep{width:26px;height:1px;background:rgba(255,255,255,.08);margin:1px 0}
+.ftool-btn{
+  display:flex;align-items:center;justify-content:center;
+  width:32px;height:32px;border-radius:9px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);
+  color:rgba(255,255,255,.65);cursor:pointer;transition:all .15s;flex-shrink:0;
 }
-@media (max-height: 700px) {
-  .flower-toolbar{ top:55%; transform:translateY(-50%) scale(0.9); transform-origin:right center; }
+.ftool-btn:active{background:rgba(255,92,138,.25);border-color:rgba(255,92,138,.5);color:var(--pink)}
+.ftool-btn.active{background:rgba(255,92,138,.2);border-color:var(--pink);color:var(--pink)}
+.ftool-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ftool-rot-val{font-size:8px;color:rgba(255,255,255,.35);text-align:center}
+.move-dpad{display:grid;grid-template-columns:repeat(3,32px);grid-template-rows:repeat(3,32px);gap:2px}
+.move-dpad .blank{width:32px;height:32px}
+.layer-indicator{font-size:8px;color:rgba(255,255,255,.22);text-align:center;letter-spacing:.2px}
+.ftool-layer-btn{
+  display:flex;align-items:center;justify-content:center;
+  width:32px;height:28px;border-radius:8px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);
+  color:rgba(255,255,255,.55);cursor:pointer;transition:all .15s;flex-shrink:0;
 }
-@media (max-height: 560px) {
-  .flower-toolbar{ top:50%; transform:translateY(-50%) scale(0.8); transform-origin:right center; }
-}
+.ftool-layer-btn:active{background:rgba(255,92,138,.2);color:var(--pink)}
+.ftool-layer-btn:disabled{opacity:.22;pointer-events:none}
+.ftool-layer-btn svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 
-.btm-panel{position:fixed;bottom:0;left:0;right:0;z-index:20;background:linear-gradient(to top,rgba(10,3,7,.99),rgba(18,6,12,.98));border-top:1px solid rgba(255,255,255,.07);border-radius:24px 24px 0 0;padding-bottom:max(24px,env(safe-area-inset-bottom))}
-.panel-tabs{display:flex;gap:6px;padding:14px 16px 12px}
-.ptab{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:9px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.06);font-size:12px;font-weight:600;color:rgba(255,255,255,.35);cursor:pointer;transition:all .2s}
-.ptab.active{background:rgba(255,92,138,.15);border-color:rgba(255,92,138,.3);color:var(--pink)}
-.ptab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.opts-row{display:flex;gap:12px;padding:0 16px 14px;overflow-x:auto}
+/* ── Wrapper/Ribbon selected ring ── */
+.wrapper-selected-ring,.ribbon-selected-ring{
+  position:absolute;inset:-4px;border-radius:8px;
+  pointer-events:none;z-index:6;
+  animation:selRingPulse .9s ease-in-out infinite alternate;
+}
+.wrapper-selected-ring{border:2px dashed rgba(131,56,236,.8)}
+.ribbon-selected-ring{border:2px dashed rgba(255,92,138,.8)}
+@keyframes selRingPulse{from{opacity:.4}to{opacity:1}}
+
+/* ── Wrapper/Ribbon inline toolbars ── */
+.inline-toolbar{
+  position:fixed;top:calc(var(--safe-top) + 72px);left:50%;transform:translateX(-50%);
+  z-index:40;display:none;align-items:center;gap:6px;
+  background:rgba(10,3,7,.94);border-radius:100px;
+  padding:7px 12px;backdrop-filter:blur(16px);
+  box-shadow:0 4px 24px rgba(0,0,0,.5);white-space:nowrap;
+  border:1px solid rgba(255,255,255,.1);
+}
+.inline-toolbar.visible{display:flex}
+.inline-toolbar-label{font-size:10px;font-weight:700;letter-spacing:.5px;margin-right:2px}
+.inline-toolbar .ftool-btn{width:30px;height:30px;border-radius:8px}
+.inline-toolbar .ftool-rot-val{font-size:10px;min-width:28px;text-align:center;color:rgba(255,255,255,.5)}
+
+/* ═══════════════════════════════════════════
+   BOTTOM PANEL — PWA BOTTOM SHEET
+═══════════════════════════════════════════ */
+.btm-panel{
+  position:fixed;bottom:0;left:0;right:0;z-index:20;
+  background:var(--surface2);
+  border-top:1px solid rgba(255,255,255,.08);
+  border-radius:var(--r-xl) var(--r-xl) 0 0;
+  padding-bottom:calc(var(--safe-bottom) + 12px);
+  box-shadow:0 -8px 40px rgba(0,0,0,.6),0 -1px 0 rgba(255,255,255,.05) inset;
+  max-height:var(--panel-h);
+  transition:transform .35s cubic-bezier(.32,0,.67,0);
+}
+.panel-handle{
+  width:36px;height:4px;border-radius:2px;
+  background:rgba(255,255,255,.12);margin:10px auto 0;
+}
+.panel-tabs{display:flex;gap:4px;padding:10px 12px 8px}
+.ptab{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:9px 4px;border-radius:var(--r-md);
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.05);
+  font-size:9px;font-weight:700;color:rgba(255,255,255,.30);
+  cursor:pointer;transition:all .2s;letter-spacing:.5px;text-transform:uppercase;
+  -webkit-tap-highlight-color:transparent;min-height:48px;
+}
+.ptab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ptab.active{background:rgba(255,92,138,.14);border-color:rgba(255,92,138,.28);color:var(--pink)}
+.opts-row{display:flex;gap:10px;padding:2px 14px 12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .opts-row::-webkit-scrollbar{display:none}
-.opt-item{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
-.w-swatch{width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.12);transition:border-color .15s,transform .12s;overflow:hidden}
-.w-swatch.active{border-color:var(--pink);border-width:2.5px}
-.r-swatch{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,.12);transition:border-color .15s,transform .12s;overflow:hidden}
-.r-swatch.active{border-color:#fff;border-width:2.5px}
-.opt-label{font-size:11px;color:rgba(255,255,255,.4);font-weight:600}
+.opt-item{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;min-width:58px}
+.opt-item:active .opt-swatch{transform:scale(.9)}
+.opt-swatch{
+  width:54px;height:54px;border-radius:var(--r-md);
+  display:flex;align-items:center;justify-content:center;
+  border:1.5px solid rgba(255,255,255,.10);
+  transition:border-color .15s,transform .2s cubic-bezier(.34,1.56,.64,1);
+  overflow:hidden;font-size:26px;
+  background:rgba(255,255,255,.04);
+}
+.opt-swatch.active{border-color:var(--pink);border-width:2px;box-shadow:0 0 0 3px rgba(255,92,138,.15)}
+.opt-swatch img{width:100%;height:100%;object-fit:contain;border-radius:12px;padding:3px}
+.opt-label{font-size:10px;color:rgba(255,255,255,.38);font-weight:600;text-align:center;letter-spacing:.2px}
 .opt-label.active{color:var(--pink)}
-.move-hint{display:flex;align-items:center;gap:12px;padding:10px 18px 14px}
-.move-hint p{flex:1;color:rgba(255,255,255,.45);font-size:13px;line-height:1.6}
-.panel-footer{display:flex;align-items:center;justify-content:space-between;padding:8px 18px 0;border-top:1px solid rgba(255,255,255,.06)}
-.footer-count{font-size:12px;color:rgba(255,255,255,.3);font-weight:500}
-.footer-link{font-size:12px;color:var(--pink);font-weight:700;cursor:pointer}
+.wrap-swatch{
+  width:54px;height:54px;border-radius:var(--r-md);
+  display:flex;align-items:center;justify-content:center;
+  border:1.5px solid rgba(255,255,255,.10);
+  transition:border-color .15s,transform .2s cubic-bezier(.34,1.56,.64,1);
+  overflow:hidden;background:transparent;
+}
+.wrap-swatch.active{border-color:var(--purple);border-width:2px;box-shadow:0 0 0 3px rgba(131,56,236,.15)}
+.wrap-swatch img{width:100%;height:100%;object-fit:contain;border-radius:10px;display:block;background:transparent;}
+.wrap-swatch img.wrap-preview-raster{mix-blend-mode:multiply;}
+.opt-item:active .wrap-swatch{transform:scale(.9)}
+.rib-swatch{
+  width:54px;height:54px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  border:1.5px solid rgba(255,255,255,.10);
+  transition:border-color .15s,transform .2s cubic-bezier(.34,1.56,.64,1);
+  overflow:hidden;
+}
+.rib-swatch.active{border-color:#fff;border-width:2.5px;box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+.opt-item:active .rib-swatch{transform:scale(.9)}
+.panel-footer{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:4px 16px 2px;border-top:1px solid rgba(255,255,255,.05);
+}
+.footer-count{font-size:11px;color:rgba(255,255,255,.25);font-weight:500}
+.footer-link{font-size:12px;color:var(--pink);font-weight:700;cursor:pointer;padding:8px 0}
+.move-hint{display:flex;align-items:center;gap:12px;padding:8px 16px 12px}
+.move-hint p{flex:1;color:rgba(255,255,255,.40);font-size:13px;line-height:1.6}
 
-.wrapper-toolbar{position:fixed;top:150px;left:50%;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:8px;background:rgba(10,3,7,.92);border:1px solid rgba(131,56,236,.4);border-radius:16px;padding:8px 12px;backdrop-filter:blur(12px);box-shadow:0 4px 24px rgba(0,0,0,.5);white-space:nowrap;}
-.wrapper-toolbar.visible{display:flex}
-.wtool-label{font-size:11px;font-weight:700;color:#8338EC;margin-right:4px;letter-spacing:.5px}
-.ribbon-toolbar{position:fixed;top:150px;left:50%;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:8px;background:rgba(10,3,7,.92);border:1px solid rgba(255,92,138,.4);border-radius:16px;padding:8px 12px;backdrop-filter:blur(12px);box-shadow:0 4px 24px rgba(0,0,0,.5);white-space:nowrap;}
-.ribbon-toolbar.visible{display:flex}
-.rtool-label{font-size:11px;font-weight:700;color:var(--pink);margin-right:4px;letter-spacing:.5px}
-.ribbon-selected-ring{position:absolute;inset:-4px;border:2px dashed rgba(255,92,138,.7);border-radius:8px;pointer-events:none;z-index:6;animation:wrapSelPulse .9s ease-in-out infinite alternate;}
-.wrapper-selected-ring{position:absolute;inset:-4px;border:2px dashed rgba(131,56,236,.7);border-radius:8px;pointer-events:none;z-index:4;animation:wrapSelPulse .9s ease-in-out infinite alternate;}
-@keyframes wrapSelPulse{from{opacity:.5}to{opacity:1}}
-
-.bouquet-overlay{position:fixed;z-index:15;user-select:none;touch-action:none}
-.bouquet-inner{position:relative;overflow:visible}
-
-/* flower-node: pointer cursor — tap to select, move via d-pad */
-.flower-node{position:absolute;cursor:pointer;touch-action:none;z-index:2;}
-.flower-node:active{cursor:pointer}
-.flower-node.selected .flower-sel-ring{position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--pink);box-shadow:0 0 12px rgba(255,92,138,.5);pointer-events:none;animation:selPulse .9s ease-in-out infinite alternate;}
-@keyframes selPulse{from{opacity:.7}to{opacity:1}}
-.flower-sel-ring{display:none}
-.flower-node.selected .flower-sel-ring{display:block}
-.flower-img{width:100%;height:100%;object-fit:contain;pointer-events:none;display:block}
-.flower-emoji{width:100%;height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none}
-
-/* canvas inside flower: cursor grab for orbit */
-.flower-node canvas{display:block;border-radius:50%;}
-
-/* Orbit hint on hover */
-.orbit-hint{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);color:rgba(255,255,255,.6);font-size:9px;font-weight:600;padding:2px 7px;border-radius:8px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;letter-spacing:.3px;}
-.flower-node:hover .orbit-hint{opacity:1;}
-
-.toast{position:fixed;top:90px;left:50%;transform:translateX(-50%) translateY(-20px);background:rgba(6,214,160,.2);border:1px solid rgba(6,214,160,.4);color:#06D6A0;font-size:13px;font-weight:600;padding:8px 20px;border-radius:20px;z-index:999;opacity:0;transition:all .35s;pointer-events:none;white-space:nowrap}
+/* ═══════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════ */
+.toast{
+  position:fixed;top:calc(var(--safe-top) + 80px);left:50%;
+  transform:translateX(-50%) translateY(-16px);
+  background:rgba(6,214,160,.18);border:1px solid rgba(6,214,160,.35);
+  color:#06D6A0;font-size:13px;font-weight:600;
+  padding:10px 22px;border-radius:100px;z-index:999;opacity:0;
+  transition:all .35s cubic-bezier(.34,1.56,.64,1);pointer-events:none;white-space:nowrap;
+}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.modal-bg{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+
+/* ═══════════════════════════════════════════
+   EXPORT MODAL
+═══════════════════════════════════════════ */
+.modal-bg{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.8);backdrop-filter:blur(8px);
+  display:flex;align-items:flex-end;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .28s;
+}
 .modal-bg.open{opacity:1;pointer-events:all}
-.modal-card{width:min(92vw,380px);background:linear-gradient(135deg,rgba(22,8,14,.98),rgba(38,10,24,.99));border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:28px 24px;transform:translateY(20px);transition:transform .3s}
+.modal-card{
+  width:min(96vw,420px);
+  background:linear-gradient(160deg,rgba(22,8,14,.99),rgba(38,10,24,.99));
+  border:1px solid rgba(255,255,255,.09);border-radius:var(--r-xl) var(--r-xl) 0 0;
+  padding:28px 22px calc(var(--safe-bottom) + 24px);
+  transform:translateY(40px);transition:transform .35s cubic-bezier(.32,0,.67,0);
+}
 .modal-bg.open .modal-card{transform:translateY(0)}
+.modal-handle{width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.12);margin:0 auto 22px}
 .modal-title{font-size:18px;font-weight:800;margin-bottom:6px}
-.modal-sub{font-size:13px;color:rgba(255,255,255,.45);margin-bottom:20px;line-height:1.5}
-.modal-preview{width:100%;border-radius:16px;overflow:hidden;background:#f5f0eb;margin-bottom:18px;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;min-height:160px}
+.modal-sub{font-size:13px;color:rgba(255,255,255,.40);margin-bottom:18px;line-height:1.5}
+.modal-preview{width:100%;border-radius:var(--r-lg);overflow:hidden;background:#f5f0eb;
+  margin-bottom:18px;display:flex;align-items:center;justify-content:center;padding:16px;min-height:160px}
 .modal-preview canvas{border-radius:8px;max-width:100%;height:auto}
-.modal-dl{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px;border-radius:12px;background:linear-gradient(135deg,var(--pink),var(--pink-light));border:none;color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px}
+.modal-dl{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;
+  padding:15px;border-radius:var(--r-md);
+  background:linear-gradient(135deg,var(--pink),var(--pink-light));border:none;
+  color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px}
 .modal-dl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-.modal-sec{width:100%;padding:12px;border-radius:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);color:rgba(255,255,255,.6);font-size:14px;font-weight:600;cursor:pointer;text-align:center;margin-bottom:8px}
-.modal-cancel-btn{width:100%;padding:10px;background:none;border:none;color:rgba(255,255,255,.25);font-size:13px;cursor:pointer}
-@media print{body *{visibility:hidden !important}#printArea,#printArea *{visibility:visible !important}#printArea{position:fixed !important;inset:0 !important;display:flex !important;align-items:center !important;justify-content:center !important;background:#fff !important}}
+.modal-sec{width:100%;padding:13px;border-radius:var(--r-md);
+  background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.10);
+  color:rgba(255,255,255,.6);font-size:14px;font-weight:600;cursor:pointer;text-align:center;margin-bottom:8px}
+.modal-cancel{width:100%;padding:10px;background:none;border:none;color:rgba(255,255,255,.22);font-size:13px;cursor:pointer}
+
+@media print{body *{visibility:hidden!important}#printArea,#printArea *{visibility:visible!important}#printArea{position:fixed!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;background:#fff!important}}
+#printArea{display:none}
+
+@media(max-width:390px){
+  .flower-toolbar{right:6px;width:42px}
+  .scale-bar{right:6px}
+  .ftool-btn{width:28px;height:28px}
+  .move-dpad{grid-template-columns:repeat(3,28px);grid-template-rows:repeat(3,28px)}
+  .move-dpad .blank{width:28px;height:28px}
+}
+@media(max-height:700px){
+  .flower-toolbar{transform:translateY(-50%) scale(.88);transform-origin:right center}
+  :root{--panel-h:300px}
+}
+@media(max-height:580px){
+  .flower-toolbar{transform:translateY(-50%) scale(.78);transform-origin:right center}
+  :root{--panel-h:260px}
+}
 </style>
 
 <div class="toast" id="toast"></div>
-<div id="printArea" style="display:none"></div>
-<div style="position:fixed;inset:0;background:linear-gradient(180deg,#0d0607 0%,#1a0c0f 50%,#0d0607 100%);z-index:0">
-  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 30% 40%,rgba(255,92,138,.05),transparent 60%),radial-gradient(ellipse at 70% 70%,rgba(131,56,236,.04),transparent 60%)"></div>
-</div>
+<div id="printArea"></div>
+<div class="scene-bg"></div>
 <div class="ov-top"></div>
 <div class="ov-bottom"></div>
 
+<!-- ── TOP NAV ── -->
+<nav class="top-nav">
+  <a href="/editor/" class="nav-back">
+    <svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+  </a>
+  <div class="live-chip"><div class="live-dot"></div>AR LIVE</div>
+  <div class="nav-actions">
+    <button class="nav-btn nav-btn-export" onclick="openExportModal()">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      PDF
+    </button>
+    <button class="nav-btn nav-btn-save" onclick="saveBouquet()">
+      <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Save
+    </button>
+  </div>
+</nav>
+
+<!-- ── SCALE BAR ── -->
+<div class="scale-bar">
+  <button class="scale-btn" onclick="changeScale(0.1)">+</button>
+  <div class="scale-label" id="scaleLabel">1.2×</div>
+  <button class="scale-btn" onclick="changeScale(-0.1)">−</button>
+</div>
+
+<!-- ── FLOWER TOOLBAR ── -->
 <div class="flower-toolbar" id="flowerToolbar">
-  <!-- Flower label -->
   <span class="ftool-label" id="toolbarLabel">🌸</span>
   <div class="ftool-sep"></div>
-
-  <!-- Rotate CCW & CW -->
   <button class="ftool-btn" onclick="rotateSelected(-15)" title="Rotate CCW">
     <svg viewBox="0 0 24 24"><path d="M2.5 2v6h6"/><path d="M2.66 15.57a10 10 0 1 0 .57-8.38"/></svg>
   </button>
@@ -162,8 +394,6 @@ body{background:#0d0407;overflow:hidden;margin:0}
     <svg viewBox="0 0 24 24"><path d="M21.5 2v6h-6"/><path d="M21.34 15.57a10 10 0 1 1-.57-8.38"/></svg>
   </button>
   <div class="ftool-sep"></div>
-
-  <!-- Mirror H & V -->
   <button class="ftool-btn" id="btnMirrorH" onclick="mirrorSelected('h')" title="Mirror H">
     <svg viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M4 8l4 4-4 4"/><path d="M20 8l-4 4 4 4"/></svg>
   </button>
@@ -171,8 +401,6 @@ body{background:#0d0407;overflow:hidden;margin:0}
     <svg viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M8 4l4 4-4 4"/><path d="M16 4l-4 4 4 4"/></svg>
   </button>
   <div class="ftool-sep"></div>
-
-  <!-- Resize -->
   <button class="ftool-btn" onclick="resizeSelected(0.15)" title="Larger">
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
   </button>
@@ -180,143 +408,226 @@ body{background:#0d0407;overflow:hidden;margin:0}
     <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
   </button>
   <div class="ftool-sep"></div>
-
-  <!-- D-pad move -->
   <div class="move-dpad">
     <div class="blank"></div>
-    <button class="ftool-btn" onclick="moveSelected(0,-10)" title="Up"><svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+    <button class="ftool-btn" onclick="moveSelected(0,-10)"><svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
     <div class="blank"></div>
-    <button class="ftool-btn" onclick="moveSelected(-10,0)" title="Left"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <button class="ftool-btn" onclick="moveSelected(-10,0)"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
     <div class="blank"></div>
-    <button class="ftool-btn" onclick="moveSelected(10,0)" title="Right"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+    <button class="ftool-btn" onclick="moveSelected(10,0)"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
     <div class="blank"></div>
-    <button class="ftool-btn" onclick="moveSelected(0,10)" title="Down"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+    <button class="ftool-btn" onclick="moveSelected(0,10)"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
     <div class="blank"></div>
   </div>
   <div class="ftool-sep"></div>
-
-  <!-- Layer controls -->
   <span class="layer-indicator" id="layerIndicator"></span>
-  <button class="ftool-layer-btn" id="btnBringFront" onclick="bringToFront()" title="Bring to Front"><svg viewBox="0 0 24 24"><polyline points="17 6 12 1 7 6"/><polyline points="17 13 12 8 7 13"/><line x1="12" y1="23" x2="12" y2="1"/></svg></button>
-  <button class="ftool-layer-btn" id="btnBringForward" onclick="bringForward()" title="Bring Forward"><svg viewBox="0 0 24 24"><polyline points="17 11 12 6 7 11"/><line x1="12" y1="23" x2="12" y2="6"/></svg></button>
-  <button class="ftool-layer-btn" id="btnSendBackward" onclick="sendBackward()" title="Send Backward"><svg viewBox="0 0 24 24"><polyline points="17 13 12 18 7 13"/><line x1="12" y1="1" x2="12" y2="18"/></svg></button>
-  <button class="ftool-layer-btn" id="btnSendBack" onclick="sendToBack()" title="Send to Back"><svg viewBox="0 0 24 24"><polyline points="17 18 12 23 7 18"/><polyline points="17 11 12 16 7 11"/><line x1="12" y1="1" x2="12" y2="16"/></svg></button>
+  <button class="ftool-layer-btn" id="btnBringFront" onclick="bringToFront()"><svg viewBox="0 0 24 24"><polyline points="17 6 12 1 7 6"/><polyline points="17 13 12 8 7 13"/><line x1="12" y1="23" x2="12" y2="1"/></svg></button>
+  <button class="ftool-layer-btn" id="btnBringForward" onclick="bringForward()"><svg viewBox="0 0 24 24"><polyline points="17 11 12 6 7 11"/><line x1="12" y1="23" x2="12" y2="6"/></svg></button>
+  <button class="ftool-layer-btn" id="btnSendBackward" onclick="sendBackward()"><svg viewBox="0 0 24 24"><polyline points="17 13 12 18 7 13"/><line x1="12" y1="1" x2="12" y2="18"/></svg></button>
+  <button class="ftool-layer-btn" id="btnSendBack" onclick="sendToBack()"><svg viewBox="0 0 24 24"><polyline points="17 18 12 23 7 18"/><polyline points="17 11 12 16 7 11"/><line x1="12" y1="1" x2="12" y2="16"/></svg></button>
   <div class="ftool-sep"></div>
-
-  <!-- Done -->
-  <button class="ftool-btn" onclick="deselectFlower()" title="Done" style="color:rgba(255,255,255,.35)">
+  <button class="ftool-btn" onclick="deselectFlower()" style="color:rgba(255,255,255,.3)">
     <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
   </button>
   <div class="ftool-sep"></div>
-  <!-- Save flower as picture -->
-  <button class="ftool-btn" onclick="saveFlowerPic()" title="Save flower as picture" style="color:rgba(6,214,160,.8);border-color:rgba(6,214,160,.3);">
+  <button class="ftool-btn" onclick="saveFlowerPic()" style="color:rgba(6,214,160,.8);border-color:rgba(6,214,160,.25)">
     <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
   </button>
 </div>
 
-<div class="bouquet-overlay" id="bouquetOverlay">
-  <div class="bouquet-inner" id="bouquetInner"></div>
-</div>
-
-<nav class="top-nav" style="z-index:25">
-  <a href="/editor/" class="nav-back"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></a>
-  <div class="live-chip"><div class="live-dot"></div>AR LIVE</div>
-  <div class="top-actions">
-    <button class="export-btn" onclick="openExportModal()"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>PDF</button>
-    <button class="save-top" onclick="saveBouquet()"><svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save</button>
-  </div>
-</nav>
-
-<div class="scale-bar" style="z-index:25">
-  <button class="scale-btn" onclick="changeScale(0.1)">+</button>
-  <div class="scale-label" id="scaleLabel">1.2×</div>
-  <button class="scale-btn" onclick="changeScale(-0.1)">−</button>
-</div>
-
-<div class="ribbon-toolbar" id="ribbonToolbar">
-  <span class="rtool-label">🎀 Ribbon</span>
-  <div class="ftool-sep"></div>
-  <button class="ftool-btn" onclick="changeRibbonScale(-0.1)" title="Zoom Out"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
-  <span class="ftool-rot-val" id="ribbonScaleVal">1.0×</span>
-  <button class="ftool-btn" onclick="changeRibbonScale(0.1)" title="Zoom In"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
-  <div class="ftool-sep"></div>
-  <button class="ftool-btn" onclick="moveRibbon(0,-10)" title="Up"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg></button>
-  <button class="ftool-btn" onclick="moveRibbon(0,10)" title="Down"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg></button>
-  <button class="ftool-btn" onclick="moveRibbon(-10,0)" title="Left"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg></button>
-  <button class="ftool-btn" onclick="moveRibbon(10,0)" title="Right"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg></button>
-  <div class="ftool-sep"></div>
-  <button class="ftool-btn" onclick="resetRibbon()" title="Reset" style="font-size:12px">↺</button>
-  <button class="ftool-btn" onclick="deselectRibbon()" title="Done" style="color:rgba(255,255,255,.35)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-</div>
-
-<div class="wrapper-toolbar" id="wrapperToolbar">
-  <span class="wtool-label">🎁 Wrapper</span>
-  <div class="ftool-sep"></div>
-  <button class="ftool-btn" onclick="changeWrapperScale(-0.1)" title="Zoom Out"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
+<!-- ── WRAPPER INLINE TOOLBAR ── -->
+<div class="inline-toolbar" id="wrapperToolbar" style="border-color:rgba(131,56,236,.3)">
+  <span class="inline-toolbar-label" style="color:#9b59ec">🎁 Wrapper</span>
+  <div class="ftool-sep" style="width:1px;height:20px;margin:0 2px"></div>
+  <button class="ftool-btn" onclick="changeWrapperScale(-0.1)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
   <span class="ftool-rot-val" id="wrapScaleVal">1.0×</span>
-  <button class="ftool-btn" onclick="changeWrapperScale(0.1)" title="Zoom In"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
-  <div class="ftool-sep"></div>
-  <button class="ftool-btn" onclick="moveWrapper(0,-10)" title="Up"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg></button>
-  <button class="ftool-btn" onclick="moveWrapper(0,10)" title="Down"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg></button>
-  <button class="ftool-btn" onclick="moveWrapper(-10,0)" title="Left"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg></button>
-  <button class="ftool-btn" onclick="moveWrapper(10,0)" title="Right"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg></button>
-  <div class="ftool-sep"></div>
-  <button class="ftool-btn" onclick="resetWrapper()" title="Reset" style="font-size:12px">↺</button>
-  <button class="ftool-btn" onclick="deselectWrapper()" title="Done" style="color:rgba(255,255,255,.35)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+  <button class="ftool-btn" onclick="changeWrapperScale(0.1)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
+  <div class="ftool-sep" style="width:1px;height:20px;margin:0 2px"></div>
+  <button class="ftool-btn" onclick="moveWrapper(0,-10)"><svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+  <button class="ftool-btn" onclick="moveWrapper(0,10)"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+  <button class="ftool-btn" onclick="moveWrapper(-10,0)"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+  <button class="ftool-btn" onclick="moveWrapper(10,0)"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+  <div class="ftool-sep" style="width:1px;height:20px;margin:0 2px"></div>
+  <button class="ftool-btn" onclick="resetWrapper()" title="Reset" style="font-size:13px">↺</button>
+  <button class="ftool-btn" onclick="deselectWrapper()" style="color:rgba(255,255,255,.3)"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
 </div>
 
-<div class="btm-panel" style="z-index:25">
+<!-- ── RIBBON INLINE TOOLBAR ── -->
+<div class="inline-toolbar" id="ribbonToolbar" style="border-color:rgba(255,92,138,.3)">
+  <span class="inline-toolbar-label" style="color:var(--pink)">🎀 Ribbon</span>
+  <div class="ftool-sep" style="width:1px;height:20px;margin:0 2px"></div>
+  <button class="ftool-btn" onclick="changeRibbonScale(-0.1)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
+  <span class="ftool-rot-val" id="ribbonScaleVal">1.0×</span>
+  <button class="ftool-btn" onclick="changeRibbonScale(0.1)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></button>
+  <div class="ftool-sep" style="width:1px;height:20px;margin:0 2px"></div>
+  <button class="ftool-btn" onclick="moveRibbon(0,-10)"><svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+  <button class="ftool-btn" onclick="moveRibbon(0,10)"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+  <button class="ftool-btn" onclick="moveRibbon(-10,0)"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+  <button class="ftool-btn" onclick="moveRibbon(10,0)"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+  <div class="ftool-sep" style="width:1px;height:20px;margin:0 2px"></div>
+  <button class="ftool-btn" onclick="resetRibbon()" style="font-size:13px">↺</button>
+  <button class="ftool-btn" onclick="deselectRibbon()" style="color:rgba(255,255,255,.3)"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+</div>
+
+<!-- ── BOUQUET OVERLAY ── -->
+<div class="bouquet-overlay" id="bouquetOverlay">
+  <div class="bouquet-stage" id="bouquetStage">
+    <div class="bouquet-inner" id="bouquetInner"></div>
+  </div>
+</div>
+
+<!-- ── BOTTOM PANEL ── -->
+<div class="btm-panel" id="btmPanel">
+  <div class="panel-handle"></div>
   <div class="panel-tabs">
-    <div class="ptab active" id="ptab-wrapper" onclick="setPTab('wrapper')"><svg viewBox="0 0 24 24"><path d="M20 12V22H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/></svg>Wrapper</div>
-    <div class="ptab" id="ptab-ribbon" onclick="setPTab('ribbon')"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>Ribbon</div>
-    <div class="ptab" id="ptab-move" onclick="setPTab('move')"><svg viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>Position</div>
+    <div class="ptab active" id="ptab-flowers" onclick="setPTab('flowers')">
+      <svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5z"/><path d="M12 12c0 5.52-4.48 10-10 10"/><path d="M12 12c0 5.52 4.48 10 10 10"/></svg>
+      Flowers
+    </div>
+    <div class="ptab" id="ptab-fillers" onclick="setPTab('fillers')">
+      <svg viewBox="0 0 24 24"><path d="M12 2v20M7 6c0 0 1 4 5 4s5-4 5-4M5 10c0 0 1 5 7 5s7-5 7-5"/></svg>
+      Fillers
+    </div>
+    <div class="ptab" id="ptab-wrappers" onclick="setPTab('wrappers')">
+      <svg viewBox="0 0 24 24"><path d="M20 12V22H4V12"/><path d="M22 7H2v5h20V7z"/><path d="M12 22V7"/></svg>
+      Wrappers
+    </div>
+    <div class="ptab" id="ptab-ribbons" onclick="setPTab('ribbons')">
+      <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      Ribbons
+    </div>
+    <div class="ptab" id="ptab-move" onclick="setPTab('move')">
+      <svg viewBox="0 0 24 24"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+      Move
+    </div>
   </div>
-  <div id="ptab-content-wrapper"><div class="opts-row" id="wrapperOpts"></div></div>
-  <div id="ptab-content-ribbon" style="display:none"><div class="opts-row" id="ribbonOpts"></div></div>
+
+  <div id="ptab-content-flowers"><div class="opts-row" id="flowersOpts"></div></div>
+  <div id="ptab-content-fillers" style="display:none"><div class="opts-row" id="fillersOpts"></div></div>
+  <div id="ptab-content-wrappers" style="display:none"><div class="opts-row" id="wrappersOpts"></div></div>
+  <div id="ptab-content-ribbons" style="display:none"><div class="opts-row" id="ribbonsOpts"></div></div>
   <div id="ptab-content-move" style="display:none">
-    <div class="move-hint"><span style="font-size:26px">✋</span><p><strong style="color:var(--pink)">Tap</strong> any flower to select it, then use the <strong style="color:var(--pink)">▲▼◀▶ buttons</strong> in the toolbar to move it individually. Drag the 3D flowers to spin them.</p></div>
+    <div class="move-hint">
+      <span style="font-size:26px">✋</span>
+      <p><strong style="color:var(--pink)">Tap</strong> a flower to select it, then use the <strong style="color:var(--pink)">▲▼◀▶</strong> buttons on the toolbar to reposition it. <strong style="color:var(--pink)">Drag</strong> 3D flowers to spin them.</p>
+    </div>
   </div>
+
   <div class="panel-footer">
-    <span class="footer-count" id="footerCount">0 flowers · Custom</span>
-    <span class="footer-link" onclick="window.location.href='/editor/'">← Back to Editor</span>
+    <span class="footer-count" id="footerCount">0 items · Custom</span>
+    <span class="footer-link" onclick="window.location.href='/editor/'">← Editor</span>
   </div>
 </div>
 
+<!-- ── EXPORT MODAL ── -->
 <div class="modal-bg" id="exportModal">
   <div class="modal-card">
+    <div class="modal-handle"></div>
     <div class="modal-title">💐 Export Bouquet</div>
-    <div class="modal-sub">I-download ang iyong bouquet design.</div>
+    <div class="modal-sub">I-download ang iyong bouquet design bilang PNG o PDF.</div>
     <div class="modal-preview" id="modalPreview"><span style="color:#aaa;font-size:13px">Generating preview…</span></div>
-    <button class="modal-dl" onclick="downloadPNG()"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Download PNG</button>
+    <button class="modal-dl" onclick="downloadPNG()">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download PNG
+    </button>
     <button class="modal-sec" onclick="exportPDF()">📄 Save as PDF</button>
-    <button class="modal-cancel-btn" onclick="closeExportModal()">Cancel</button>
+    <button class="modal-cancel" onclick="closeExportModal()">Cancel</button>
   </div>
 </div>
 
 <script>
-const WRAPPERS = [
-  { key:'none', label:'None',   svg:null, thumb:null },
-  { key:'a1',   label:'Kraft',  svg:'/static/flowers/bouquet-a1.svg', thumb:'/static/flowers/bouquet-a1.svg' },
-  { key:'b1',   label:'Floral', svg:'/static/flowers/bouquet-b1.svg', thumb:'/static/flowers/bouquet-b1.svg' },
-];
-const RIBBONS = [
-  { key:'none',  label:'None',  svg:null, thumb:null, color:'' },
-  { key:'pink',  label:'Pink',  svg:'/static/flowers/pink.svg',  thumb:'/static/flowers/pink.svg',  color:'#FF5C8A' },
-  { key:'mint',  label:'Mint',  svg:'/static/flowers/mint.svg',  thumb:'/static/flowers/mint.svg',  color:'#A8E6CF' },
-];
+// ═══════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════
 const FLOWER_INFO = {
-  Rose:       { glb: '/static/flowers/rose.glb',                       emoji: '🌹' },
-  Hibiscus:   { svg: '/static/flowers/hibiscus.svg',                   emoji: '🌺' },
-  Cosmos:     { svg: '/static/flowers/cosmos.svg',                     emoji: '🌸' },
-  Lily:       { svg: '/static/flowers/lily.svg',                       emoji: '💐' },
-  Tulip:      { glb: '/static/flowers/a_pink_tulip..glb',              emoji: '🌷' },
-  Sunflower:  { glb: '/static/flowers/sunflower.glb',                  emoji: '🌻' },
-  Daisy:      { glb: '/static/flowers/classical_rhyme_daisy.glb',      emoji: '🌼' },
-  Orchid:     { glb: '/static/flowers/white_eternal_spring_daisy.glb', emoji: '🪷' },
-  Wildflower: { svg: '/static/flowers/wildflower.svg',                 emoji: '🌸' },
+  Rose:        { glb:'/static/flowers/rose.glb',                        emoji:'🌹', color:'#FF5C8A' },
+  Tulip:       { glb:'/static/flowers/a_pink_tulip..glb',               emoji:'🌷', color:'#FF69B4' },
+  Sunflower:   { glb:'/static/flowers/sunflower.glb',                   emoji:'🌻', color:'#FFD700' },
+  Daisy:       { glb:'/static/flowers/classical_rhyme_daisy.glb',       emoji:'🌼', color:'#FFFACD' },
+  Orchid:      { glb:'/static/flowers/white_eternal_spring_daisy.glb',  emoji:'🪷', color:'#CE93D8' },
 };
 
-// ── Three.js ──────────────────────────────────────────────────────────────
+const FILLER_INFO = {
+  "White Daisy":   { glb:'/static/flowers/white_eternal_spring_daisy.glb', emoji:'🌼', color:'#FFFDE7', bg:'rgba(255,253,231,.12)' },
+  "Classic Daisy": { glb:'/static/flowers/classical_rhyme_daisy.glb',      emoji:'🌸', color:'#FFC0CB', bg:'rgba(255,192,203,.12)' },
+  "Red Flowers":   { glb:'/static/flowers/red_flowers.glb',                 emoji:'🌺', color:'#E53935', bg:'rgba(229,57,53,.12)'   },
+  "Lavender":      { glb:'/static/flowers/lavender_bundle.glb',             emoji:'💜', color:'#9C27B0', bg:'rgba(156,39,176,.12)'  },
+  "Mock Orange":   { glb:'/static/flowers/dwarf_snowflake_mock_orange_flowers_spring.glb', emoji:'🤍', color:'#F8F8FF', bg:'rgba(248,248,255,.12)' },
+  "Dry Flower":    { glb:'/static/flowers/dry_flower.glb',                  emoji:'🌾', color:'#C9A84C', bg:'rgba(201,168,76,.12)'  },
+  "Flower Buds":   { glb:'/static/flowers/flower_buds.glb',                 emoji:'🌱', color:'#4CAF50', bg:'rgba(76,175,80,.12)'   },
+  "Wild Flower":   { glb:'/static/flowers/flower.glb',                      emoji:'🌸', color:'#FF8FAB', bg:'rgba(255,143,171,.12)' },
+};
+
+const WRAPPERS = [
+  { key:'none',   label:'None',     svg:null,                                   thumb:null,                                   bg:'rgba(255,255,255,.06)', border:true,  isSvg:false },
+  { key:'kraft',  label:'Kraft',    svg:'/static/flowers/bouquet-a1.svg',       thumb:'/static/flowers/bouquet-a1.svg',       bg:'#8B6914', isSvg:true  },
+  { key:'floral', label:'Floral',   svg:'/static/flowers/bouquet-b1.svg',       thumb:'/static/flowers/bouquet-b1.svg',       bg:'#C2185B', isSvg:true  },
+  { key:'wrap1',  label:'Purple',   svg:'/static/flowers/Purplewrapper-tone.svg',   thumb:'/static/flowers/Purplewrapper-tone.svg',   bg:'#b57aad', isSvg:true },
+  { key:'wrap2',  label:'Paper',    svg:'/static/flowers/Paperwrapper-tone.svg',    thumb:'/static/flowers/Paperwrapper-tone.svg',    bg:'#c8b8a8', isSvg:true },
+  { key:'wrap3',  label:'Cream',    svg:'/static/flowers/Creamwrapper-tone.svg',    thumb:'/static/flowers/Creamwrapper-tone.svg',    bg:'#e8d8a0', isSvg:true },
+  { key:'wrap5',  label:'Pink Net', svg:'/static/flowers/PinkNetwrapper-tone.svg', thumb:'/static/flowers/PinkNetwrapper-tone.svg', bg:'#f0a0c0', isSvg:true },
+  { key:'wrap6',  label:'Rustic',   svg:'/static/flowers/Kraftwrapper-tone.svg',    thumb:'/static/flowers/Kraftwrapper-tone.svg',    bg:'#c8a878', isSvg:true },
+];
+
+const RIBBONS = [
+  { key:'none',   label:'None',   color:null,    display:'rgba(255,255,255,.06)', border:true },
+  { key:'pink',   label:'Pink',   color:'#FF5C8A', svg:'/static/flowers/pink.svg', thumb:'/static/flowers/pink.svg' },
+  { key:'mint',   label:'Mint',   color:'#A8E6CF', svg:'/static/flowers/mint.svg', thumb:'/static/flowers/mint.svg' },
+  { key:'ribbon1', label:'Ribbon 1', color:null, svg:'/static/flowers/1.svg', thumb:'/static/flowers/1.svg' },
+  { key:'ribbon2', label:'Ribbon 2', color:null, svg:'/static/flowers/2.svg', thumb:'/static/flowers/2.svg' },
+  { key:'ribbon3', label:'Ribbon 3', color:null, svg:'/static/flowers/3-clean.svg', thumb:'/static/flowers/3-clean.svg' },
+];
+
+// ═══════════════════════════════════════════
+//  SVG INLINE CACHE — avoids white background from <img> tags
+//  fetch SVG text once, inject as inline SVG into DOM
+// ═══════════════════════════════════════════
+const svgCache = {};
+function fetchSVGInline(url) {
+  if (svgCache[url]) return Promise.resolve(svgCache[url]);
+  return fetch(url)
+    .then(r => {
+      if (!r.ok) throw new Error(`Failed to load SVG: ${url}`);
+      return r.text();
+    })
+    .then(text => { svgCache[url] = text; return text; });
+}
+function injectSVG(container, svgText, extraStyle = '') {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgText, 'image/svg+xml');
+  const svgEl = doc.querySelector('svg');
+  if (!svgEl) return;
+  svgEl.removeAttribute('style');
+  svgEl.setAttribute('width', '100%');
+  svgEl.setAttribute('height', '100%');
+  svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  svgEl.style.cssText = `display:block;pointer-events:none;overflow:visible;background:transparent;${extraStyle}`;
+  // Remove obvious full-canvas background rectangles that can make transparent assets appear boxed.
+  svgEl.querySelectorAll('rect').forEach(r => {
+    const width = (r.getAttribute('width') || '').trim();
+    const height = (r.getAttribute('height') || '').trim();
+    const x = (r.getAttribute('x') || '0').trim();
+    const y = (r.getAttribute('y') || '0').trim();
+    if ((width === '100%' || width === svgEl.getAttribute('width')) &&
+        (height === '100%' || height === svgEl.getAttribute('height')) &&
+        x === '0' && y === '0') {
+      r.remove();
+    }
+  });
+  container.appendChild(svgEl);
+}
+function injectWrapperImage(container, src, extraStyle = '') {
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  img.draggable = false;
+  img.style.cssText = `display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;background:transparent;mix-blend-mode:multiply;${extraStyle}`;
+  container.appendChild(img);
+}
+
+// ═══════════════════════════════════════════
+//  THREE.JS
+// ═══════════════════════════════════════════
 const glbCache = {};
 const gltfLoader = new THREE.GLTFLoader();
 const activeRenderers = [];
@@ -328,22 +639,29 @@ function disposeAllRenderers() {
 
 function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
   const px = Math.round(sizePx);
-  if (activeRenderers.length >= 8) {
+  if (activeRenderers.length >= 10) {
     const oldest = activeRenderers.shift();
     oldest.animating = false;
     try { oldest.renderer.dispose(); } catch(e){}
   }
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(px, px);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
+  // FIX: ensure WebGL canvas is fully transparent
+  renderer.setClearColor(0x000000, 0);
+
   const scene  = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-  const key = new THREE.DirectionalLight(0xffffff, 1.6);
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 1.8);
   key.position.set(2, 4, 3); scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.5);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.6);
   fill.position.set(-2, 1, -1); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xfff0e0, 0.4);
+  rim.position.set(0, -2, -2); scene.add(rim);
+
   const entry = { renderer, animating: true };
   activeRenderers.push(entry);
 
@@ -351,7 +669,7 @@ function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
     const model = gltf.scene.clone(true);
     const box = new THREE.Box3().setFromObject(model);
     const sz3 = box.getSize(new THREE.Vector3());
-    const ns = 1.8 / Math.max(sz3.x, sz3.y, sz3.z); // original scale
+    const ns  = 1.8 / Math.max(sz3.x, sz3.y, sz3.z);
     model.scale.setScalar(ns);
     const center = box.getCenter(new THREE.Vector3()).multiplyScalar(ns);
     model.position.set(-center.x, -center.y, -center.z);
@@ -360,11 +678,16 @@ function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
     scene.add(model);
 
     const canvas = renderer.domElement;
-    canvas.style.cssText = 'width:100%!important;height:100%!important;display:block;pointer-events:all;cursor:grab;touch-action:none;';
+    // FIX: canvas must be fully transparent — no background at all
+    canvas.style.cssText = 'width:100%!important;height:100%!important;display:block;pointer-events:none;cursor:inherit;touch-action:none;border-radius:50%;background:transparent!important;';
+    canvas._modelRef = model;
 
-    let theta = 0, phi = Math.PI / 2.2, rad = 2.6;
-    let tiltAngle = 0; // screen-plane tilt in radians
-    let dragging = false, lastX = 0, lastY = 0, dTheta = 0, dPhi = 0;
+    let theta = 0.4, phi = Math.PI / 2.1, rad = 2.8;
+    let tiltAngle = 0;
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+    let dTheta = 0, dPhi = 0;
+    let lastPinchDist = 0;
 
     function updateCamera() {
       camera.position.set(
@@ -373,13 +696,11 @@ function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
         rad * Math.sin(phi) * Math.cos(theta)
       );
       camera.lookAt(0, 0, 0);
-      // Apply screen-plane tilt by rotating the camera's up vector
       camera.up.set(Math.sin(tiltAngle), Math.cos(tiltAngle), 0);
       renderer.render(scene, camera);
     }
     updateCamera();
 
-    // ── Expose controller — rotate buttons = screen-plane tilt (up vector) ─
     canvas._orbitControl = {
       rotateBy(deg) {
         tiltAngle += deg * Math.PI / 180;
@@ -388,38 +709,99 @@ function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
       }
     };
 
+    canvas._orbitStart = (x, y) => {
+      dragging = true; lastX = x; lastY = y; dTheta = 0; dPhi = 0;
+    };
+    canvas._orbitDrag = (x, y) => {
+      if (!dragging) { dragging = true; lastX = x; lastY = y; return; }
+      dTheta = (x - lastX) * 0.014;
+      theta -= dTheta;
+      dPhi = (y - lastY) * 0.014;
+      phi = Math.max(0.02, Math.min(Math.PI - 0.02, phi + dPhi));
+      lastX = x; lastY = y;
+      updateCamera();
+    };
+    canvas._orbitEnd = () => { dragging = false; };
+
     canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') return;
       dragging = true; lastX = e.clientX; lastY = e.clientY;
       dTheta = 0; dPhi = 0;
       canvas.style.cursor = 'grabbing';
       canvas.setPointerCapture(e.pointerId);
-      e.stopPropagation();
-      e.preventDefault();
-    });
+      e.stopPropagation(); e.preventDefault();
+    }, { passive: false });
+
     canvas.addEventListener('pointermove', e => {
-      if (!dragging) return;
-      dTheta = (e.clientX - lastX) * 0.014;
+      if (!dragging || e.pointerType === 'touch') return;
+      dTheta = (e.clientX - lastX) * 0.012;
       theta -= dTheta;
-      dPhi = (e.clientY - lastY) * 0.014;
-      phi = Math.max(0.01, Math.min(Math.PI - 0.01, phi + dPhi));
+      dPhi = (e.clientY - lastY) * 0.012;
+      phi = Math.max(0.02, Math.min(Math.PI - 0.02, phi + dPhi));
       lastX = e.clientX; lastY = e.clientY;
       updateCamera();
-      e.stopPropagation();
-      e.preventDefault();
-    });
+      e.stopPropagation(); e.preventDefault();
+    }, { passive: false });
+
     canvas.addEventListener('pointerup', e => {
       dragging = false; canvas.style.cursor = 'grab';
       e.stopPropagation();
     });
     canvas.addEventListener('pointercancel', () => { dragging = false; canvas.style.cursor = 'grab'; });
 
+    let touchLastX = 0, touchLastY = 0;
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        touchLastX = e.touches[0].clientX;
+        touchLastY = e.touches[0].clientY;
+        dragging = true; dTheta = 0; dPhi = 0;
+      }
+      if (e.touches.length === 2) {
+        dragging = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        lastPinchDist = Math.sqrt(dx * dx + dy * dy);
+      }
+      e.stopPropagation(); e.preventDefault();
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', e => {
+      if (e.touches.length === 1 && dragging) {
+        const dx = e.touches[0].clientX - touchLastX;
+        const dy = e.touches[0].clientY - touchLastY;
+        dTheta = dx * 0.013;
+        theta -= dTheta;
+        dPhi = dy * 0.013;
+        phi = Math.max(0.02, Math.min(Math.PI - 0.02, phi + dPhi));
+        touchLastX = e.touches[0].clientX;
+        touchLastY = e.touches[0].clientY;
+        updateCamera();
+      }
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const delta = lastPinchDist - dist;
+        rad = Math.max(1.4, Math.min(5.0, rad + delta * 0.012));
+        lastPinchDist = dist;
+        updateCamera();
+      }
+      e.stopPropagation(); e.preventDefault();
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', e => {
+      if (e.touches.length < 1) dragging = false;
+      e.stopPropagation();
+    }, { passive: false });
+
     (function animate() {
       if (!entry.animating) return;
       requestAnimationFrame(animate);
-      if (!dragging && (Math.abs(dTheta) > 0.0001 || Math.abs(dPhi) > 0.0001)) {
-        dTheta *= 0.86; dPhi *= 0.86;
+      if (!dragging && (Math.abs(dTheta) > 0.0005 || Math.abs(dPhi) > 0.0005)) {
+        dTheta *= 0.92;
+        dPhi   *= 0.92;
         theta -= dTheta;
-        phi = Math.max(0.01, Math.min(Math.PI - 0.01, phi + dPhi));
+        phi = Math.max(0.02, Math.min(Math.PI - 0.02, phi + dPhi));
         updateCamera();
       }
     })();
@@ -428,519 +810,708 @@ function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
   }
 
   if (glbCache[glbPath]) { renderModel(glbCache[glbPath]); }
-  else { gltfLoader.load(glbPath, gltf => { glbCache[glbPath] = gltf; renderModel(gltf); }, undefined, () => { entry.animating = false; renderer.dispose(); if (onReady) onReady(null); }); }
+  else {
+    gltfLoader.load(glbPath, gltf => {
+      glbCache[glbPath] = gltf;
+      renderModel(gltf);
+    }, undefined, () => {
+      entry.animating = false;
+      renderer.dispose();
+      if (onReady) onReady(null);
+    });
+  }
 }
 
-// ── State ─────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
 let bouquet = JSON.parse(sessionStorage.getItem('bloomar_current') || 'null')
-  || { id: 'b-' + Date.now(), category: 'Custom', flowers: [], ribbon: null, wrapper: null };
+  || { id:'b-'+Date.now(), category:'Custom', flowers:[], fillers:[], ribbon:null, wrapper:null };
+
+if (!bouquet.fillers) bouquet.fillers = [];
 
 bouquet.flowers.forEach(f => {
   if (f.rotation  === undefined) f.rotation  = 0;
   if (f.mirrorH   === undefined) f.mirrorH   = false;
   if (f.mirrorV   === undefined) f.mirrorV   = false;
   if (f.size      === undefined) f.size      = 1.0;
-  // absX/absY set on first renderBouquet only
 });
 
-let scale        = 1.2;
-let wrapperKey   = bouquet.wrapper?.style  || 'a1';
-let wrapperScale = bouquet.wrapper?.wscale || 1.0;
-let wrapperOffX  = bouquet.wrapper?.woffx  || 0;
-let wrapperOffY  = bouquet.wrapper?.woffy  || 0;
-let ribbonKey    = bouquet.ribbon?.style   || 'pink';
-let ribbonScale  = bouquet.ribbon?.rscale  || 1.0;
-let ribbonOffX   = bouquet.ribbon?.roffx   || 0;
-let ribbonOffY   = bouquet.ribbon?.roffy   || 0;
-let ribbonSelected   = false;
+let scale           = 1.2;
+let wrapperKey      = bouquet.wrapper?.style  || 'none';
+let wrapperScale    = bouquet.wrapper?.wscale || 1.0;
+let wrapperOffX     = bouquet.wrapper?.woffx  || 0;
+let wrapperOffY     = bouquet.wrapper?.woffy  || 0;
+let ribbonKey       = bouquet.ribbon?.style   || 'none';
+let ribbonScale     = bouquet.ribbon?.rscale  || 1.0;
+let ribbonOffX      = bouquet.ribbon?.roffx   || 0;
+let ribbonOffY      = bouquet.ribbon?.roffy   || 0;
 let selectedFlowerId = null;
 let wrapperSelected  = false;
+let ribbonSelected   = false;
 
-// ── Bouquet-level drag (whole bouquet) ────────────────────────────────────
 const overlay = document.getElementById('bouquetOverlay');
-let posX = window.innerWidth / 2, posY = window.innerHeight / 2;
-function applyPos() { overlay.style.left = posX + 'px'; overlay.style.top = posY + 'px'; overlay.style.transform = 'translate(-50%,-50%)'; }
+const stage   = document.getElementById('bouquetStage');
+
+let posX = window.innerWidth / 2;
+let posY = Math.max(160, (window.innerHeight - 340) / 2 + 80);
+
+function applyPos() {
+  stage.style.left = posX + 'px';
+  stage.style.top  = posY + 'px';
+}
 applyPos();
 
 overlay.addEventListener('pointerdown', e => {
-  // Only drag bouquet if clicked on empty area (not a flower node or canvas)
-  if (e.target.closest('.flower-node')) return;
-  e.preventDefault();
+  const isFlowerNode = e.target.closest('.flower-node');
+  if (isFlowerNode) return;
   const sx = e.clientX, sy = e.clientY, ox = posX, oy = posY;
+  const panelTop = window.innerHeight - 340;
   function onMove(ev) {
-    posX = Math.max(60, Math.min(window.innerWidth - 60, ox + ev.clientX - sx));
-    posY = Math.max(60, Math.min(window.innerHeight - 60, oy + ev.clientY - sy));
+    posX = Math.max(60, Math.min(window.innerWidth - 60,   ox + ev.clientX - sx));
+    posY = Math.max(100, Math.min(panelTop - 80,           oy + ev.clientY - sy));
     applyPos();
   }
   function onUp() { document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); }
   document.addEventListener('pointermove', onMove);
   document.addEventListener('pointerup', onUp);
-});
-overlay.addEventListener('click', e => { if (!e.target.closest('.flower-node')) deselectFlower(); });
+  e.preventDefault();
+}, { passive: false });
 
-// ── Scale ─────────────────────────────────────────────────────────────────
+overlay.addEventListener('click', e => {
+  if (!e.target.closest('.flower-node')) deselectFlower();
+});
+
 function changeScale(d) {
   scale = Math.max(.4, Math.min(2.5, +(scale + d).toFixed(1)));
   document.getElementById('scaleLabel').textContent = scale.toFixed(1) + '×';
   renderBouquet();
 }
 
-// ── Base layout ───────────────────────────────────────────────────────────
 function getBasePositions(count, sc) {
   return Array.from({ length: count }, (_, i) => {
-    if (i === 0) return { x: 0, y: 0 };
-    if (i <= 6) { const a = (i - 1) / 6 * Math.PI * 2 - Math.PI / 2; return { x: Math.cos(a) * 110 * sc, y: Math.sin(a) * 100 * sc }; }
-    const a = (i - 7) / Math.max(1, count - 7) * Math.PI * 2 - Math.PI / 2;
-    return { x: Math.cos(a) * 200 * sc, y: Math.sin(a) * 180 * sc };
+    if (i === 0) return { x:0, y:0 };
+    if (i <= 6) { const a = (i-1)/6 * Math.PI*2 - Math.PI/2; return { x:Math.cos(a)*110*sc, y:Math.sin(a)*100*sc }; }
+    const a = (i-7) / Math.max(1, count-7) * Math.PI*2 - Math.PI/2;
+    return { x:Math.cos(a)*200*sc, y:Math.sin(a)*180*sc };
   });
 }
 
-// ── RENDER ────────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════
+//  RENDER — ALL WHITE BACKGROUND FIXES APPLIED
+// ═══════════════════════════════════════════
 function renderBouquet() {
-  const W = 200 * scale, H = 280 * scale, cx = W / 2, cy = H * .33;
-  const flowers = bouquet.flowers.slice(0, 13);
+  const W = 200 * scale, H = 280 * scale, cx = W / 2, cy = H * 0.33;
+  const allItems = bouquet.flowers.slice(0, 13);
   const inner = document.getElementById('bouquetInner');
-  inner.style.width = W + 'px'; inner.style.height = H + 'px';
-  inner.style.position = 'relative'; inner.style.overflow = 'visible';
+
+  inner.style.width = W + 'px';
+  inner.style.height = H + 'px';
+  inner.style.position = 'relative';
+  inner.style.overflow = 'visible';
+  // FIX 1: force transparent on all container elements
+  inner.style.background = 'transparent';
+  stage.style.background = 'transparent';
+
   disposeAllRenderers();
   inner.innerHTML = '';
 
-  // Wrapper
-  const wrapperDef = WRAPPERS.find(x => x.key === wrapperKey);
-  if (wrapperDef && wrapperDef.svg) {
+  // ── Empty state ──
+  if (!allItems.length && !(bouquet.fillers||[]).length) {
+    inner.innerHTML = `<div style="text-align:center;padding:30px 20px;width:${W}px;background:transparent">
+      <div style="font-size:54px;line-height:1">💐</div>
+      <div style="color:rgba(255,255,255,.35);font-size:12px;margin-top:10px;letter-spacing:.5px">Tap Flowers tab below to add</div>
+    </div>`;
+    document.getElementById('footerCount').textContent = '0 items · Custom';
+    return;
+  }
+
+  // ── Wrapper ──
+  const wDef = WRAPPERS.find(x => x.key === wrapperKey);
+  if (wDef && wDef.key !== 'none') {
     const wNode = document.createElement('div');
-    const wW = W * .85 * wrapperScale, wH = H * .72 * wrapperScale;
-    const wLeft = cx - wW / 2 + wrapperOffX, wTop = H - wH + wrapperOffY;
-    wNode.style.cssText = `position:absolute;left:${wLeft}px;top:${wTop}px;width:${wW}px;height:${wH}px;z-index:1;cursor:${wrapperSelected ? 'move' : 'pointer'};touch-action:none;`;
-    if (wrapperSelected) { const ring = document.createElement('div'); ring.className = 'wrapper-selected-ring'; wNode.appendChild(ring); }
-    const wImg = document.createElement('img'); wImg.src = wrapperDef.svg;
-    wImg.style.cssText = 'width:100%;height:100%;object-fit:contain;object-position:bottom center;pointer-events:none;display:block;';
-    wNode.appendChild(wImg);
-    let wDrag = false, wSx = 0, wSy = 0, wOx = 0, wOy = 0, wMoved = false;
-    wNode.addEventListener('pointerdown', e => { wDrag = true; wSx = e.clientX; wSy = e.clientY; wOx = wrapperOffX; wOy = wrapperOffY; wMoved = false; wNode.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault(); });
-    wNode.addEventListener('pointermove', e => { if (!wDrag) return; const dx = e.clientX - wSx, dy = e.clientY - wSy; if (Math.abs(dx) + Math.abs(dy) > 4) wMoved = true; wrapperOffX = wOx + dx; wrapperOffY = wOy + dy; wNode.style.left = (cx - wW / 2 + wrapperOffX) + 'px'; wNode.style.top = (H - wH + wrapperOffY) + 'px'; e.stopPropagation(); e.preventDefault(); });
-    wNode.addEventListener('pointerup', e => { wDrag = false; if (!wMoved) { selectWrapper(); } e.stopPropagation(); });
+    const wW = W * 0.85 * wrapperScale, wH = H * 0.72 * wrapperScale;
+    const wLeft = cx - wW/2 + wrapperOffX, wTop = H - wH + wrapperOffY;
+
+    // FIX 2: background:transparent on wrapper container — no white box
+    wNode.style.cssText = `position:absolute;left:${wLeft}px;top:${wTop}px;width:${wW}px;height:${wH}px;z-index:1;cursor:pointer;touch-action:none;background:transparent;`;
+
+    if (wrapperSelected) {
+      const ring = document.createElement('div');
+      ring.className = 'wrapper-selected-ring';
+      wNode.appendChild(ring);
+    }
+
+    const wSrc = wDef.svg || bouquet.wrapper?.svg;
+    if (wSrc) {
+      if (wDef.isSvg) {
+        fetchSVGInline(wSrc)
+          .then(svgText => injectSVG(wNode, svgText))
+          .catch(err => {
+            console.warn('Wrapper SVG failed to load:', wSrc, err);
+            wNode.style.outline = '1px dashed rgba(255,255,255,.18)';
+            wNode.style.borderRadius = '8px 8px 0 0';
+          });
+      } else {
+        injectWrapperImage(wNode, wSrc);
+      }
+    } else {
+      wNode.style.outline = '1px dashed rgba(255,255,255,.18)';
+      wNode.style.borderRadius = '8px 8px 0 0';
+    }
+
+    let wDrag=false, wSx=0, wSy=0, wOx=0, wOy=0, wMoved=false;
+    wNode.addEventListener('pointerdown', e => { wDrag=true; wSx=e.clientX; wSy=e.clientY; wOx=wrapperOffX; wOy=wrapperOffY; wMoved=false; wNode.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault(); }, { passive:false });
+    wNode.addEventListener('pointermove', e => { if(!wDrag)return; const dx=e.clientX-wSx,dy=e.clientY-wSy; if(Math.abs(dx)+Math.abs(dy)>4)wMoved=true; wrapperOffX=wOx+dx; wrapperOffY=wOy+dy; wNode.style.left=(cx-wW/2+wrapperOffX)+'px'; wNode.style.top=(H-wH+wrapperOffY)+'px'; e.stopPropagation(); }, { passive:false });
+    wNode.addEventListener('pointerup', e => { wDrag=false; if(!wMoved)selectWrapper(); e.stopPropagation(); });
     inner.appendChild(wNode);
   }
 
-  // Flowers
+  // ── Flowers ──
   const flowerSize = 90 * scale;
-  const basePositions = getBasePositions(flowers.length, scale);
+  const basePositions = getBasePositions(allItems.length, scale);
 
-  flowers.forEach((f, i) => {
+  allItems.forEach((f, i) => {
     const info = FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower'];
     const sz = flowerSize * (f.size || 1);
     const bp = basePositions[i];
-
-    // absX/absY = CENTER of flower in bouquet-inner coords
-    // Only initialized once — never overwritten after that
-    if (f.absX === undefined || f.absY === undefined) {
-      f.absX = cx + bp.x;
-      f.absY = cy + bp.y;
-    }
-
+    if (f.absX === undefined || f.absY === undefined) { f.absX = cx + bp.x; f.absY = cy + bp.y; }
     const rot = f.rotation || 0;
     const scX = f.mirrorH ? -1 : 1, scY = f.mirrorV ? -1 : 1;
-    const transform = `rotate(${rot}deg) scale(${scX},${scY})`;
     const isSelected = f.id === selectedFlowerId;
-    const zIndex = isSelected ? 100 : (i + 2);
-
     const node = document.createElement('div');
     node.className = 'flower-node' + (isSelected ? ' selected' : '');
     node.dataset.fid = f.id;
-    node.style.cssText = `position:absolute;left:${f.absX - sz/2}px;top:${f.absY - sz/2}px;width:${sz}px;height:${sz}px;transform-origin:center;z-index:${zIndex};`;
+    // FIX 4: background:transparent on flower nodes
+    node.style.cssText = `position:absolute;left:${f.absX-sz/2}px;top:${f.absY-sz/2}px;width:${sz}px;height:${sz}px;z-index:${isSelected ? 100 : i+2};background:transparent;`;
+    const ring = document.createElement('div'); ring.className = 'flower-sel-ring'; node.appendChild(ring);
+
+    if (info.glb) {
+      const ph = document.createElement('div');
+      ph.className = 'flower-emoji';
+      ph.style.cssText = `font-size:${Math.round(sz*.5)}px;opacity:.3;background:transparent;`;
+      ph.textContent = info.emoji; node.appendChild(ph);
+      const hint = document.createElement('div'); hint.className = 'orbit-hint'; hint.textContent = '👆 tap = tools · hold = orbit'; node.appendChild(hint);
+      makeThreeCanvas(info.glb, sz, f.mirrorH, f.mirrorV, canvas => {
+        if (canvas) { if (node.contains(ph)) node.removeChild(ph); node.appendChild(canvas); }
+        else { ph.style.opacity='1'; ph.style.fontSize=Math.round(sz*.75)+'px'; }
+      });
+    } else {
+      const img = document.createElement('img');
+      img.className = 'flower-img'; img.src = info.svg;
+      img.style.transform = `rotate(${rot}deg) scale(${scX},${scY})`;
+      img.style.transformOrigin = 'center';
+      img.style.background = 'transparent';
+      img.onerror = function() {
+        this.style.display='none';
+        const em = document.createElement('div'); em.className='flower-emoji';
+        em.style.cssText=`font-size:${Math.round(sz*.75)}px;transform:rotate(${rot}deg) scale(${scX},${scY});transform-origin:center;background:transparent;`;
+        em.textContent = info.emoji; node.appendChild(em);
+      };
+      node.appendChild(img);
+    }
+
+    const info2 = FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower'];
+    const is3D = !!info2.glb;
+    let fPointerDown = false, fSx = 0, fSy = 0, fOx = 0, fOy = 0;
+    let fMoved = false, fHoldTimer = null, fHoldMode = false;
+
+    node.addEventListener('pointerdown', e => {
+      fPointerDown = true; fMoved = false; fHoldMode = false;
+      fSx = e.clientX; fSy = e.clientY; fOx = f.absX; fOy = f.absY;
+      fHoldTimer = setTimeout(() => {
+        fHoldMode = true; node.style.cursor = 'grabbing';
+        const ring = node.querySelector('.flower-sel-ring');
+        if (ring) ring.style.boxShadow = '0 0 20px rgba(255,92,138,.9)';
+        if (is3D) { const cv = node.querySelector('canvas'); if (cv && cv._orbitStart) cv._orbitStart(fSx, fSy); }
+      }, 350);
+      node.setPointerCapture(e.pointerId);
+      e.stopPropagation(); e.preventDefault();
+    }, { passive: false });
+
+    node.addEventListener('pointermove', e => {
+      if (!fPointerDown) return;
+      const dx = e.clientX - fSx, dy = e.clientY - fSy;
+      if (Math.abs(dx) + Math.abs(dy) > 6) fMoved = true;
+      if (!fHoldMode) return;
+      if (is3D) { const cv = node.querySelector('canvas'); if (cv && cv._orbitDrag) cv._orbitDrag(e.clientX, e.clientY); }
+      else { f.absX = fOx + dx; f.absY = fOy + dy; const sz = parseFloat(node.style.width); node.style.left = (f.absX - sz/2) + 'px'; node.style.top  = (f.absY - sz/2) + 'px'; }
+      e.stopPropagation(); e.preventDefault();
+    }, { passive: false });
+
+    node.addEventListener('pointerup', e => {
+      clearTimeout(fHoldTimer); fPointerDown = false; node.style.cursor = 'pointer';
+      const ring = node.querySelector('.flower-sel-ring'); if (ring) ring.style.boxShadow = '';
+      if (is3D) { const cv = node.querySelector('canvas'); if (cv && cv._orbitEnd) cv._orbitEnd(); }
+      if (!fMoved && !fHoldMode) selectFlower(f.id);
+      fHoldMode = false; e.stopPropagation();
+    });
+    node.addEventListener('pointercancel', () => {
+      clearTimeout(fHoldTimer); fPointerDown = false; fHoldMode = false; node.style.cursor = 'pointer';
+      if (is3D) { const cv = node.querySelector('canvas'); if (cv && cv._orbitEnd) cv._orbitEnd(); }
+    });
+    inner.appendChild(node);
+  });
+
+  // ── Fillers ──
+  (bouquet.fillers || []).forEach((fil, i) => {
+    const info = FILLER_INFO[fil.type];
+    if (!info) return;
+    const sz = (info.glb ? 70 : 40) * scale * (fil.size || 0.7);
+    if (fil.absX === undefined) {
+      const a = (i / Math.max(1, bouquet.fillers.length)) * Math.PI * 2;
+      fil.absX = cx + Math.cos(a) * 70 * scale;
+      fil.absY = cy + Math.sin(a) * 65 * scale;
+    }
+    if (fil.rotation  === undefined) fil.rotation  = 0;
+    if (fil.mirrorH   === undefined) fil.mirrorH   = false;
+    if (fil.mirrorV   === undefined) fil.mirrorV   = false;
+
+    const isSelected = fil.id === selectedFlowerId;
+    const node = document.createElement('div');
+    node.className = 'flower-node' + (isSelected ? ' selected' : '');
+    node.dataset.fid = fil.id;
+    // FIX 5: transparent background on filler nodes
+    node.style.cssText = `position:absolute;left:${fil.absX-sz/2}px;top:${fil.absY-sz/2}px;width:${sz}px;height:${sz}px;z-index:${isSelected?100:i+2};cursor:pointer;touch-action:none;background:transparent;`;
 
     const ring = document.createElement('div'); ring.className = 'flower-sel-ring'; node.appendChild(ring);
 
     if (info.glb) {
-      const placeholder = document.createElement('div');
-      placeholder.className = 'flower-emoji';
-      placeholder.style.cssText = `font-size:${Math.round(sz * .5)}px;opacity:.35;`;
-      placeholder.textContent = info.emoji; node.appendChild(placeholder);
-      const hint = document.createElement('div'); hint.className = 'orbit-hint'; hint.textContent = '⟳ drag to spin'; node.appendChild(hint);
-      makeThreeCanvas(info.glb, sz, f.mirrorH, f.mirrorV, (canvas) => {
-        if (canvas) { if (node.contains(placeholder)) node.removeChild(placeholder); node.appendChild(canvas); }
-        else { placeholder.style.opacity = '1'; placeholder.style.fontSize = Math.round(sz * .75) + 'px'; }
+      const ph = document.createElement('div');
+      ph.className = 'flower-emoji';
+      ph.style.cssText = `font-size:${Math.round(sz*.5)}px;opacity:.3;background:transparent;`;
+      ph.textContent = info.emoji; node.appendChild(ph);
+      const hint = document.createElement('div'); hint.className = 'orbit-hint';
+      hint.textContent = '👆 tap = tools · hold = orbit'; node.appendChild(hint);
+      makeThreeCanvas(info.glb, sz, fil.mirrorH, fil.mirrorV, canvas => {
+        if (canvas) { if (node.contains(ph)) node.removeChild(ph); node.appendChild(canvas); }
+        else { ph.style.opacity='1'; ph.style.fontSize=Math.round(sz*.75)+'px'; }
       });
     } else {
-      const img = document.createElement('img'); img.className = 'flower-img'; img.src = info.svg;
-      img.style.cssText = `transform:${transform};transform-origin:center;`;
-      img.onerror = function () { this.style.display = 'none'; const em = document.createElement('div'); em.className = 'flower-emoji'; em.style.cssText = `font-size:${Math.round(sz * .75)}px;transform:${transform};transform-origin:center;`; em.textContent = info.emoji; node.appendChild(em); };
-      node.appendChild(img);
+      const em = document.createElement('div');
+      em.className = 'flower-emoji';
+      em.style.cssText = `font-size:${Math.round(sz*.75)}px;transform:rotate(${fil.rotation||0}deg);transform-origin:center;background:transparent;`;
+      em.textContent = info.emoji;
+      node.appendChild(em);
     }
 
-    // ── Tap/click to select — move via D-pad buttons in toolbar ─────────
-    node.addEventListener('click', e => {
-      if (e.target.tagName === 'CANVAS') return;
-      selectFlower(f.id);
-      e.stopPropagation();
-    });
+    const is3D = !!info.glb;
+    let fPointerDown2 = false, fSx2 = 0, fSy2 = 0, fOx2 = 0, fOy2 = 0;
+    let fMoved2 = false, fHoldTimer2 = null, fHoldMode2 = false;
 
+    node.addEventListener('pointerdown', e => {
+      fPointerDown2=true; fMoved2=false; fHoldMode2=false;
+      fSx2=e.clientX; fSy2=e.clientY; fOx2=fil.absX; fOy2=fil.absY;
+      fHoldTimer2 = setTimeout(() => {
+        fHoldMode2=true; node.style.cursor='grabbing';
+        const r2=node.querySelector('.flower-sel-ring'); if(r2) r2.style.boxShadow='0 0 20px rgba(255,92,138,.9)';
+        if(is3D){const cv=node.querySelector('canvas');if(cv&&cv._orbitStart)cv._orbitStart(fSx2,fSy2);}
+      }, 350);
+      node.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault();
+    }, { passive:false });
+
+    node.addEventListener('pointermove', e => {
+      if(!fPointerDown2)return;
+      const dx=e.clientX-fSx2, dy=e.clientY-fSy2;
+      if(Math.abs(dx)+Math.abs(dy)>6) fMoved2=true;
+      if(!fHoldMode2)return;
+      if(is3D){const cv=node.querySelector('canvas');if(cv&&cv._orbitDrag)cv._orbitDrag(e.clientX,e.clientY);}
+      else{fil.absX=fOx2+dx;fil.absY=fOy2+dy;const s2=parseFloat(node.style.width);node.style.left=(fil.absX-s2/2)+'px';node.style.top=(fil.absY-s2/2)+'px';}
+      e.stopPropagation(); e.preventDefault();
+    }, { passive:false });
+
+    node.addEventListener('pointerup', e => {
+      clearTimeout(fHoldTimer2); fPointerDown2=false; node.style.cursor='pointer';
+      const r2=node.querySelector('.flower-sel-ring'); if(r2)r2.style.boxShadow='';
+      if(is3D){const cv=node.querySelector('canvas');if(cv&&cv._orbitEnd)cv._orbitEnd();}
+      if(!fMoved2&&!fHoldMode2) selectFlower(fil.id);
+      fHoldMode2=false; e.stopPropagation();
+    });
+    node.addEventListener('pointercancel',()=>{clearTimeout(fHoldTimer2);fPointerDown2=false;fHoldMode2=false;node.style.cursor='pointer';});
     inner.appendChild(node);
   });
 
-  // Ribbon
-  const ribbonDef = RIBBONS.find(x => x.key === ribbonKey);
-  if (ribbonDef && ribbonDef.svg) {
+  // ── Ribbon ──
+  const rDef = RIBBONS.find(x => x.key === ribbonKey);
+  if (rDef && rDef.key !== 'none') {
     const rNode = document.createElement('div');
-    const rW = W * .55 * ribbonScale, rH = H * .22 * ribbonScale;
-    const rLeft = cx - rW / 2 + ribbonOffX, rTop = H * .60 - rH / 2 + ribbonOffY;
-    rNode.style.cssText = `position:absolute;left:${rLeft}px;top:${rTop}px;width:${rW}px;height:${rH}px;z-index:4;cursor:${ribbonSelected ? 'move' : 'pointer'};touch-action:none;`;
+    const rW = W * 0.55 * ribbonScale, rH = H * 0.22 * ribbonScale;
+    const rLeft = cx - rW/2 + ribbonOffX, rTop = H * 0.60 - rH/2 + ribbonOffY;
+    // FIX 6: transparent on ribbon node too
+    rNode.style.cssText = `position:absolute;left:${rLeft}px;top:${rTop}px;width:${rW}px;height:${rH}px;z-index:4;cursor:pointer;touch-action:none;background:transparent;`;
     if (ribbonSelected) { const ring = document.createElement('div'); ring.className = 'ribbon-selected-ring'; rNode.appendChild(ring); }
-    const rImg = document.createElement('img'); rImg.src = ribbonDef.thumb || ribbonDef.svg;
-    rImg.style.cssText = 'width:100%;height:100%;object-fit:contain;pointer-events:none;display:block;';
-    rNode.appendChild(rImg);
-    let rDrag = false, rSx = 0, rSy = 0, rOx = 0, rOy = 0, rMoved = false;
-    rNode.addEventListener('pointerdown', e => { rDrag = true; rSx = e.clientX; rSy = e.clientY; rOx = ribbonOffX; rOy = ribbonOffY; rMoved = false; rNode.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault(); });
-    rNode.addEventListener('pointermove', e => { if (!rDrag) return; const dx = e.clientX - rSx, dy = e.clientY - rSy; if (Math.abs(dx) + Math.abs(dy) > 4) rMoved = true; ribbonOffX = rOx + dx; ribbonOffY = rOy + dy; rNode.style.left = (cx - rW / 2 + ribbonOffX) + 'px'; rNode.style.top = (H * .60 - rH / 2 + ribbonOffY) + 'px'; e.stopPropagation(); e.preventDefault(); });
-    rNode.addEventListener('pointerup', e => { rDrag = false; if (!rMoved) { selectRibbon(); } e.stopPropagation(); });
+
+    if (rDef.svg) {
+      // FIX: inline SVG fetch for ribbon too — no white background from <img>
+      fetchSVGInline(rDef.svg)
+        .then(svgText => injectSVG(rNode, svgText))
+        .catch(() => {
+          rNode.style.background = `radial-gradient(ellipse,${rDef.color},${rDef.color}88)`;
+          rNode.style.borderRadius = '50% 50% 30% 30%';
+          rNode.style.opacity = '0.85';
+        });
+    } else if (rDef.color) {
+      rNode.style.cssText += `background:radial-gradient(ellipse,${rDef.color},${rDef.color}88);border-radius:50% 50% 30% 30%;opacity:.85;`;
+    }
+
+    let rDrag=false, rSx=0, rSy=0, rOx=0, rOy=0, rMoved=false;
+    rNode.addEventListener('pointerdown', e => { rDrag=true; rSx=e.clientX; rSy=e.clientY; rOx=ribbonOffX; rOy=ribbonOffY; rMoved=false; rNode.setPointerCapture(e.pointerId); e.stopPropagation(); e.preventDefault(); }, { passive:false });
+    rNode.addEventListener('pointermove', e => { if(!rDrag)return; const dx=e.clientX-rSx,dy=e.clientY-rSy; if(Math.abs(dx)+Math.abs(dy)>4)rMoved=true; ribbonOffX=rOx+dx; ribbonOffY=rOy+dy; rNode.style.left=(cx-rW/2+ribbonOffX)+'px'; rNode.style.top=(H*.60-rH/2+ribbonOffY)+'px'; e.stopPropagation(); }, { passive:false });
+    rNode.addEventListener('pointerup', e => { rDrag=false; if(!rMoved)selectRibbon(); e.stopPropagation(); });
     inner.appendChild(rNode);
   }
 
-  const n = bouquet.flowers.length;
-  document.getElementById('footerCount').textContent = `${n} flower${n !== 1 ? 's' : ''} · ${bouquet.category || 'Custom'}`;
+  const n = bouquet.flowers.length + (bouquet.fillers || []).length;
+  document.getElementById('footerCount').textContent = `${n} item${n!==1?'s':''} · ${bouquet.category||'Custom'}`;
   updateLayerIndicator();
 }
 
-// ── moveSelected — D-PAD (also works alongside drag) ─────────────────────
+// ═══════════════════════════════════════════
+//  FLOWER CONTROLS
+// ═══════════════════════════════════════════
 function moveSelected(dx, dy) {
-  const f = bouquet.flowers.find(x => x.id === selectedFlowerId);
-  if (!f) return;
-  f.absX = (f.absX || 0) + dx;
-  f.absY = (f.absY || 0) + dy;
+  const f = bouquet.flowers.find(x => x.id === selectedFlowerId); if (!f) return;
+  f.absX = (f.absX||0) + dx; f.absY = (f.absY||0) + dy;
   const node = document.querySelector(`.flower-node[data-fid="${f.id}"]`);
-  if (node) {
-    const sz = parseFloat(node.style.width);
-    node.style.left = (f.absX - sz / 2) + 'px';
-    node.style.top  = (f.absY - sz / 2) + 'px';
-  }
+  if (node) { const sz = parseFloat(node.style.width); node.style.left=(f.absX-sz/2)+'px'; node.style.top=(f.absY-sz/2)+'px'; }
 }
 
-// ── Layer controls ────────────────────────────────────────────────────────
 function getSelectedIndex() { return bouquet.flowers.findIndex(x => x.id === selectedFlowerId); }
 function updateLayerIndicator() {
   const el = document.getElementById('layerIndicator'); if (!el) return;
   const idx = getSelectedIndex();
   if (idx === -1) { el.textContent = ''; return; }
-  const total = bouquet.flowers.length;
-  el.textContent = `Layer ${idx + 1} of ${total}`;
+  el.textContent = `${idx+1}/${bouquet.flowers.length}`;
   document.getElementById('btnSendBack').disabled = idx === 0;
   document.getElementById('btnSendBackward').disabled = idx === 0;
-  document.getElementById('btnBringForward').disabled = idx === total - 1;
-  document.getElementById('btnBringFront').disabled = idx === total - 1;
+  document.getElementById('btnBringForward').disabled = idx === bouquet.flowers.length - 1;
+  document.getElementById('btnBringFront').disabled = idx === bouquet.flowers.length - 1;
 }
-function bringForward() { const idx = getSelectedIndex(); if (idx === -1 || idx >= bouquet.flowers.length - 1) return; const a = bouquet.flowers; [a[idx], a[idx + 1]] = [a[idx + 1], a[idx]]; renderBouquet(); }
-function sendBackward() { const idx = getSelectedIndex(); if (idx <= 0) return; const a = bouquet.flowers; [a[idx], a[idx - 1]] = [a[idx - 1], a[idx]]; renderBouquet(); }
-function bringToFront() { const idx = getSelectedIndex(); if (idx === -1 || idx >= bouquet.flowers.length - 1) return; const [f] = bouquet.flowers.splice(idx, 1); bouquet.flowers.push(f); renderBouquet(); }
-function sendToBack() { const idx = getSelectedIndex(); if (idx <= 0) return; const [f] = bouquet.flowers.splice(idx, 1); bouquet.flowers.unshift(f); renderBouquet(); }
+function bringForward() { const idx=getSelectedIndex(); if(idx<0||idx>=bouquet.flowers.length-1)return; const a=bouquet.flowers; [a[idx],a[idx+1]]=[a[idx+1],a[idx]]; renderBouquet(); }
+function sendBackward()  { const idx=getSelectedIndex(); if(idx<=0)return; const a=bouquet.flowers; [a[idx],a[idx-1]]=[a[idx-1],a[idx]]; renderBouquet(); }
+function bringToFront()  { const idx=getSelectedIndex(); if(idx<0||idx>=bouquet.flowers.length-1)return; const [f]=bouquet.flowers.splice(idx,1); bouquet.flowers.push(f); renderBouquet(); }
+function sendToBack()    { const idx=getSelectedIndex(); if(idx<=0)return; const [f]=bouquet.flowers.splice(idx,1); bouquet.flowers.unshift(f); renderBouquet(); }
 
-// ── Selection ─────────────────────────────────────────────────────────────
 function selectFlower(id) {
   selectedFlowerId = id;
-  const f = bouquet.flowers.find(x => x.id === id); if (!f) return;
-  const info = FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower'];
-  document.getElementById('toolbarLabel').textContent = info.emoji + ' ' + f.type;
+  const f = bouquet.flowers.find(x => x.id === id) || (bouquet.fillers||[]).find(x => x.id === id);
+  if (!f) return;
+  const type = f.type;
+  const info = FLOWER_INFO[type] || FILLER_INFO[type] || FLOWER_INFO['Wildflower'];
+  document.getElementById('toolbarLabel').textContent = info.emoji + ' ' + type;
   updateToolbarState(f);
   document.getElementById('flowerToolbar').classList.add('visible');
   document.querySelectorAll('.flower-node').forEach(n => {
     const fid = n.dataset.fid;
     n.classList.toggle('selected', fid === id);
-    const ring = n.querySelector('.flower-sel-ring');
-    if (ring) ring.style.display = fid === id ? 'block' : 'none';
+    const r = n.querySelector('.flower-sel-ring');
+    if (r) r.style.display = fid === id ? 'block' : 'none';
   });
   updateLayerIndicator();
 }
 function deselectFlower() {
   selectedFlowerId = null;
   document.getElementById('flowerToolbar').classList.remove('visible');
-  document.querySelectorAll('.flower-node').forEach(n => { n.classList.remove('selected'); const r = n.querySelector('.flower-sel-ring'); if (r) r.style.display = 'none'; });
+  document.querySelectorAll('.flower-node').forEach(n => {
+    n.classList.remove('selected');
+    const r = n.querySelector('.flower-sel-ring'); if (r) r.style.display = 'none';
+    const cv = n.querySelector('canvas'); if (cv) cv.style.pointerEvents = 'none';
+    n.style.cursor = 'pointer';
+  });
 }
 function updateToolbarState(f) {
-  document.getElementById('rotVal').textContent = (f.rotation || 0) + '°';
+  document.getElementById('rotVal').textContent = (f.rotation||0) + '°';
   document.getElementById('btnMirrorH').classList.toggle('active', !!f.mirrorH);
   document.getElementById('btnMirrorV').classList.toggle('active', !!f.mirrorV);
 }
-
-// ── Per-flower controls — direct DOM update, no full re-render ────────────
 function getSelected() { return bouquet.flowers.find(x => x.id === selectedFlowerId); }
 
 function rotateSelected(deg) {
   const f = getSelected(); if (!f) return;
-  f.rotation = ((f.rotation || 0) + deg + 360) % 360;
+  f.rotation = ((f.rotation||0) + deg + 360) % 360;
   updateToolbarState(f);
   const node = document.querySelector(`.flower-node[data-fid="${f.id}"]`);
   if (!node) return;
   const info = FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower'];
   if (info.glb) {
-    // Rotate the 3D orbit camera around Y axis
     const canvas = node.querySelector('canvas');
     if (canvas && canvas._orbitControl) canvas._orbitControl.rotateBy(deg);
+    else if (canvas && canvas._modelRef) canvas._modelRef.rotation.y += deg * Math.PI / 180;
   } else {
-    // SVG — update CSS transform
-    const scX = f.mirrorH ? -1 : 1, scY = f.mirrorV ? -1 : 1;
-    const t = `rotate(${f.rotation}deg) scale(${scX},${scY})`;
+    const scX = f.mirrorH?-1:1, scY = f.mirrorV?-1:1;
     const img = node.querySelector('.flower-img,.flower-emoji');
-    if (img) img.style.transform = t;
+    if (img) img.style.transform = `rotate(${f.rotation}deg) scale(${scX},${scY})`;
   }
 }
-
 function mirrorSelected(axis) {
   const f = getSelected(); if (!f) return;
-  if (axis === 'h') f.mirrorH = !f.mirrorH;
-  if (axis === 'v') f.mirrorV = !f.mirrorV;
+  if (axis==='h') f.mirrorH = !f.mirrorH;
+  if (axis==='v') f.mirrorV = !f.mirrorV;
   updateToolbarState(f);
   const node = document.querySelector(`.flower-node[data-fid="${f.id}"]`);
   if (!node) return;
   const info = FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower'];
   if (!info.glb) {
-    const scX = f.mirrorH ? -1 : 1, scY = f.mirrorV ? -1 : 1;
-    const t = `rotate(${f.rotation || 0}deg) scale(${scX},${scY})`;
     const img = node.querySelector('.flower-img,.flower-emoji');
-    if (img) img.style.transform = t;
+    if (img) img.style.transform = `rotate(${f.rotation||0}deg) scale(${f.mirrorH?-1:1},${f.mirrorV?-1:1})`;
   }
 }
-
 function resizeSelected(delta) {
   const f = getSelected(); if (!f) return;
-  f.size = Math.max(0.3, Math.min(3.0, +((f.size || 1) + delta).toFixed(2)));
-  // Update node size and reposition keeping center fixed
+  f.size = Math.max(.3, Math.min(3.0, +((f.size||1) + delta).toFixed(2)));
   const node = document.querySelector(`.flower-node[data-fid="${f.id}"]`);
   if (!node) return;
-  const flowerSize = 90 * scale;
-  const newSz = flowerSize * f.size;
+  const newSz = 90 * scale * f.size;
   node.style.width  = newSz + 'px';
   node.style.height = newSz + 'px';
-  node.style.left   = (f.absX - newSz / 2) + 'px';
-  node.style.top    = (f.absY - newSz / 2) + 'px';
-  // Resize the canvas too if GLB
-  const canvas = node.querySelector('canvas');
-  if (canvas) {
-    canvas.style.width  = newSz + 'px';
-    canvas.style.height = newSz + 'px';
-  }
+  node.style.left   = (f.absX - newSz/2) + 'px';
+  node.style.top    = (f.absY - newSz/2) + 'px';
+  const cv = node.querySelector('canvas');
+  if (cv) { cv.style.width = newSz + 'px'; cv.style.height = newSz + 'px'; }
 }
 
-// ── Ribbon ────────────────────────────────────────────────────────────────
-function selectRibbon() { ribbonSelected = true; selectedFlowerId = null; wrapperSelected = false; document.getElementById('flowerToolbar').classList.remove('visible'); document.getElementById('wrapperToolbar').classList.remove('visible'); document.getElementById('ribbonToolbar').classList.add('visible'); document.getElementById('ribbonScaleVal').textContent = ribbonScale.toFixed(1) + '×'; renderBouquet(); }
-function deselectRibbon() { ribbonSelected = false; document.getElementById('ribbonToolbar').classList.remove('visible'); renderBouquet(); }
-function changeRibbonScale(d) { ribbonScale = Math.max(0.3, Math.min(3.0, +(ribbonScale + d).toFixed(1))); document.getElementById('ribbonScaleVal').textContent = ribbonScale.toFixed(1) + '×'; if (bouquet.ribbon) bouquet.ribbon.rscale = ribbonScale; renderBouquet(); }
-function moveRibbon(dx, dy) { ribbonOffX += dx; ribbonOffY += dy; if (bouquet.ribbon) { bouquet.ribbon.roffx = ribbonOffX; bouquet.ribbon.roffy = ribbonOffY; } renderBouquet(); }
-function resetRibbon() { ribbonScale = 1.0; ribbonOffX = 0; ribbonOffY = 0; document.getElementById('ribbonScaleVal').textContent = '1.0×'; if (bouquet.ribbon) { bouquet.ribbon.rscale = 1.0; bouquet.ribbon.roffx = 0; bouquet.ribbon.roffy = 0; } renderBouquet(); }
+// ═══════════════════════════════════════════
+//  WRAPPER & RIBBON
+// ═══════════════════════════════════════════
+function selectWrapper()       { wrapperSelected=true; ribbonSelected=false; selectedFlowerId=null; document.getElementById('flowerToolbar').classList.remove('visible'); document.getElementById('ribbonToolbar').classList.remove('visible'); document.getElementById('wrapperToolbar').classList.add('visible'); document.getElementById('wrapScaleVal').textContent=wrapperScale.toFixed(1)+'×'; renderBouquet(); }
+function deselectWrapper()     { wrapperSelected=false; document.getElementById('wrapperToolbar').classList.remove('visible'); renderBouquet(); }
+function changeWrapperScale(d) { wrapperScale=Math.max(.3,Math.min(3.0,+(wrapperScale+d).toFixed(1))); document.getElementById('wrapScaleVal').textContent=wrapperScale.toFixed(1)+'×'; if(bouquet.wrapper)bouquet.wrapper.wscale=wrapperScale; renderBouquet(); }
+function moveWrapper(dx,dy)    { wrapperOffX+=dx; wrapperOffY+=dy; if(bouquet.wrapper){bouquet.wrapper.woffx=wrapperOffX;bouquet.wrapper.woffy=wrapperOffY;} renderBouquet(); }
+function resetWrapper()        { wrapperScale=1.0; wrapperOffX=0; wrapperOffY=0; document.getElementById('wrapScaleVal').textContent='1.0×'; if(bouquet.wrapper){bouquet.wrapper.wscale=1.0;bouquet.wrapper.woffx=0;bouquet.wrapper.woffy=0;} renderBouquet(); }
 
-// ── Wrapper ───────────────────────────────────────────────────────────────
-function selectWrapper() { wrapperSelected = true; selectedFlowerId = null; document.getElementById('flowerToolbar').classList.remove('visible'); document.getElementById('wrapperToolbar').classList.add('visible'); document.getElementById('wrapScaleVal').textContent = wrapperScale.toFixed(1) + '×'; renderBouquet(); }
-function deselectWrapper() { wrapperSelected = false; document.getElementById('wrapperToolbar').classList.remove('visible'); if (ribbonSelected) { ribbonSelected = false; document.getElementById('ribbonToolbar').classList.remove('visible'); } renderBouquet(); }
-function changeWrapperScale(d) { wrapperScale = Math.max(0.3, Math.min(3.0, +(wrapperScale + d).toFixed(1))); document.getElementById('wrapScaleVal').textContent = wrapperScale.toFixed(1) + '×'; if (bouquet.wrapper) bouquet.wrapper.wscale = wrapperScale; renderBouquet(); }
-function moveWrapper(dx, dy) { wrapperOffX += dx; wrapperOffY += dy; if (bouquet.wrapper) { bouquet.wrapper.woffx = wrapperOffX; bouquet.wrapper.woffy = wrapperOffY; } renderBouquet(); }
-function resetWrapper() { wrapperScale = 1.0; wrapperOffX = 0; wrapperOffY = 0; document.getElementById('wrapScaleVal').textContent = '1.0×'; if (bouquet.wrapper) { bouquet.wrapper.wscale = 1.0; bouquet.wrapper.woffx = 0; bouquet.wrapper.woffy = 0; } renderBouquet(); }
+function selectRibbon()        { ribbonSelected=true; wrapperSelected=false; selectedFlowerId=null; document.getElementById('flowerToolbar').classList.remove('visible'); document.getElementById('wrapperToolbar').classList.remove('visible'); document.getElementById('ribbonToolbar').classList.add('visible'); document.getElementById('ribbonScaleVal').textContent=ribbonScale.toFixed(1)+'×'; renderBouquet(); }
+function deselectRibbon()      { ribbonSelected=false; document.getElementById('ribbonToolbar').classList.remove('visible'); renderBouquet(); }
+function changeRibbonScale(d)  { ribbonScale=Math.max(.3,Math.min(3.0,+(ribbonScale+d).toFixed(1))); document.getElementById('ribbonScaleVal').textContent=ribbonScale.toFixed(1)+'×'; if(bouquet.ribbon)bouquet.ribbon.rscale=ribbonScale; renderBouquet(); }
+function moveRibbon(dx,dy)     { ribbonOffX+=dx; ribbonOffY+=dy; if(bouquet.ribbon){bouquet.ribbon.roffx=ribbonOffX;bouquet.ribbon.roffy=ribbonOffY;} renderBouquet(); }
+function resetRibbon()         { ribbonScale=1.0; ribbonOffX=0; ribbonOffY=0; document.getElementById('ribbonScaleVal').textContent='1.0×'; if(bouquet.ribbon){bouquet.ribbon.rscale=1.0;bouquet.ribbon.roffx=0;bouquet.ribbon.roffy=0;} renderBouquet(); }
 
-// ── Export — html2canvas screenshot ng buong bouquet ─────────────────────
-async function loadImg(src) { return new Promise(res => { const img = new Image(); if (!src.startsWith('data:')) img.crossOrigin = 'anonymous'; img.onload = () => res(img); img.onerror = () => res(null); img.src = src.startsWith('data:') ? src : src + '?nc=' + Date.now(); }); }
+// ═══════════════════════════════════════════
+//  ADD ITEMS
+// ═══════════════════════════════════════════
+function addFlower(type) {
+  const info = FLOWER_INFO[type]; if (!info) return;
+  const fl = { id:'f-'+Date.now(), type, size:1.0, rotation:0, mirrorH:false, mirrorV:false };
+  bouquet.flowers.push(fl);
+  renderBouquet();
+  showToast(info.emoji + ' ' + type + ' added!');
+  setTimeout(() => selectFlower(fl.id), 100);
+}
 
-async function buildExportCanvas(ES) {
-  // Collect all flower nodes and find the bounding box that contains all of them
-  const nodes = Array.from(document.querySelectorAll('.flower-node'));
-  if (!nodes.length) {
-    // fallback blank canvas
-    const c = document.createElement('canvas'); c.width=400; c.height=500;
-    const ctx=c.getContext('2d'); ctx.fillStyle='#fff8f0'; ctx.fillRect(0,0,400,500);
-    return c;
+function addFiller(type) {
+  if (!bouquet.fillers) bouquet.fillers = [];
+  const info = FILLER_INFO[type]; if (!info) return;
+  bouquet.fillers.push({ id:'fil-'+Date.now(), type, size:info.glb?0.9:0.7, rotation:0, mirrorH:false, mirrorV:false });
+  renderBouquet();
+  showToast(info.emoji + ' ' + type + ' added!');
+}
+
+// ═══════════════════════════════════════════
+//  BOTTOM PANEL TABS
+// ═══════════════════════════════════════════
+function setPTab(name) {
+  ['flowers','fillers','wrappers','ribbons','move'].forEach(t => {
+    document.getElementById('ptab-'+t).classList.toggle('active', t===name);
+    const c = document.getElementById('ptab-content-'+t);
+    if (c) c.style.display = t===name ? 'block' : 'none';
+  });
+}
+
+// ── Build Flowers tab ──
+const flowersOpts = document.getElementById('flowersOpts');
+Object.entries(FLOWER_INFO).forEach(([type, info]) => {
+  const el = document.createElement('div'); el.className = 'opt-item';
+  el.innerHTML = `<div class="opt-swatch" style="background:${info.color}18;border-color:${info.color}40;font-size:26px">${info.emoji}</div><span class="opt-label">${type}</span>`;
+  el.addEventListener('click', () => addFlower(type));
+  flowersOpts.appendChild(el);
+});
+
+// ── Build Fillers tab ──
+const fillersOpts = document.getElementById('fillersOpts');
+Object.entries(FILLER_INFO).forEach(([type, info]) => {
+  const el = document.createElement('div'); el.className = 'opt-item';
+  const badge3d = info.glb ? `<span style="position:absolute;top:2px;right:2px;background:var(--pink);color:#fff;font-size:7px;font-weight:800;padding:1px 4px;border-radius:4px;letter-spacing:.5px">3D</span>` : '';
+  el.innerHTML = `<div class="opt-swatch" style="background:${info.bg};border-color:${info.color}40;font-size:24px;position:relative">${info.emoji}${badge3d}</div><span class="opt-label">${type}</span>`;
+  el.addEventListener('click', () => addFiller(type));
+  fillersOpts.appendChild(el);
+});
+
+// ── Build Wrappers tab ──
+const wrappersOpts = document.getElementById('wrappersOpts');
+WRAPPERS.forEach(w => {
+  const el = document.createElement('div'); el.className = 'opt-item';
+  const isCurrent = wrapperKey === w.key;
+  let swatchStyle = w.key === 'none' ? 'border-style:dashed;background:rgba(255,255,255,.04)' : '';
+  let innerHTML = w.key === 'none'
+    ? `<svg width="18" height="18" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
+    : `<div class="wswatch-inner" style="width:100%;height:100%;background:transparent;border-radius:10px;display:flex;align-items:center;justify-content:center;"></div>`;
+
+  el.innerHTML = `
+    <div class="wrap-swatch${isCurrent?' active':''}" style="${swatchStyle}">${innerHTML}</div>
+    <span class="opt-label${isCurrent?' active':''}">${w.label}</span>`;
+
+  if (w.thumb && w.key !== 'none') {
+    const swatch = el.querySelector('.wrap-swatch');
+    const imgEl = new Image();
+    imgEl.onload = () => {
+      imgEl.style.cssText = 'width:100%;height:100%;object-fit:contain;border-radius:10px;display:block;background:transparent;';
+      if (!w.isSvg) imgEl.classList.add('wrap-preview-raster');
+      const inner2 = swatch.querySelector('.wswatch-inner');
+      if (inner2) inner2.replaceWith(imgEl);
+    };
+    imgEl.onerror = () => {};
+    imgEl.src = w.thumb;
   }
 
-  // Compute union bounding box of all flower nodes in viewport coords
+  el.addEventListener('click', () => {
+    wrapperKey = w.key; wrapperScale = 1.0; wrapperOffX = 0; wrapperOffY = 0;
+    bouquet.wrapper = w.key === 'none' ? null : {
+      style: w.key, svg: w.svg, thumb: w.thumb, bg: w.bg, isSvg: w.isSvg,
+      wscale: 1.0, woffx: 0, woffy: 0
+    };
+    document.getElementById('wrapScaleVal').textContent = '1.0×';
+    wrappersOpts.querySelectorAll('.wrap-swatch').forEach(s => s.classList.remove('active'));
+    wrappersOpts.querySelectorAll('.opt-label').forEach(s => s.classList.remove('active'));
+    el.querySelector('.wrap-swatch').classList.add('active');
+    el.querySelector('.opt-label').classList.add('active');
+    renderBouquet();
+    showToast('🎁 ' + w.label + ' wrapper applied!');
+  });
+  wrappersOpts.appendChild(el);
+});
+
+// ── Build Ribbons tab ──
+const ribbonsOpts = document.getElementById('ribbonsOpts');
+RIBBONS.forEach(r => {
+  const el = document.createElement('div'); el.className = 'opt-item';
+  const isCurrent = ribbonKey === r.key;
+  let inner = '';
+  if (r.key === 'none') inner = `<svg width="18" height="18" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+  else if (r.thumb) inner = `<img src="${r.thumb}" style="width:100%;height:100%;object-fit:contain;border-radius:50%;padding:3px" onerror="this.parentNode.style.background='${r.color}'">`;
+  const swatchStyle = r.color ? `background:${r.color}` : (r.key==='none'?'border-style:dashed;background:rgba(255,255,255,.04)':'');
+  el.innerHTML = `<div class="rib-swatch${isCurrent?' active':''}" style="${swatchStyle}">${inner}</div><span class="opt-label${isCurrent?' active':''}">${r.label}</span>`;
+  el.addEventListener('click', () => {
+    ribbonKey = r.key; ribbonScale = 1.0; ribbonOffX = 0; ribbonOffY = 0;
+    bouquet.ribbon = r.key === 'none' ? null : { style:r.key, svg:r.svg||null, color:r.color, rscale:1.0, roffx:0, roffy:0 };
+    document.getElementById('ribbonScaleVal').textContent = '1.0×';
+    ribbonsOpts.querySelectorAll('.rib-swatch').forEach(s=>s.classList.remove('active'));
+    ribbonsOpts.querySelectorAll('.opt-label').forEach(s=>s.classList.remove('active'));
+    el.querySelector('.rib-swatch').classList.add('active');
+    el.querySelector('.opt-label').classList.add('active');
+    renderBouquet();
+    showToast('🎀 ' + r.label + ' ribbon applied!');
+  });
+  ribbonsOpts.appendChild(el);
+});
+
+// ═══════════════════════════════════════════
+//  EXPORT
+// ═══════════════════════════════════════════
+async function loadImg(src) {
+  return new Promise(res => {
+    const img = new Image();
+    if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+    img.onload = () => res(img); img.onerror = () => res(null);
+    img.src = src + (src.startsWith('data:') ? '' : '?nc=' + Date.now());
+  });
+}
+
+async function buildExportCanvas(ES) {
+  const nodes = Array.from(document.querySelectorAll('.flower-node'));
+  if (!nodes.length) {
+    const c = document.createElement('canvas'); c.width=400; c.height=500;
+    const ctx = c.getContext('2d'); ctx.fillStyle='#fff8f0'; ctx.fillRect(0,0,400,500);
+    return c;
+  }
   let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
   nodes.forEach(n => {
     const r = n.getBoundingClientRect();
-    minX = Math.min(minX, r.left);
-    minY = Math.min(minY, r.top);
-    maxX = Math.max(maxX, r.right);
-    maxY = Math.max(maxY, r.bottom);
+    minX=Math.min(minX,r.left); minY=Math.min(minY,r.top);
+    maxX=Math.max(maxX,r.right); maxY=Math.max(maxY,r.bottom);
   });
+  const pad=40; minX-=pad; minY-=pad; maxX+=pad; maxY+=pad;
+  minX=Math.max(0,minX); minY=Math.max(0,minY);
+  maxX=Math.min(window.innerWidth,maxX); maxY=Math.min(window.innerHeight,maxY);
+  const bW=Math.round((maxX-minX)*ES), bH=Math.round((maxY-minY)*ES);
+  const out=document.createElement('canvas'); out.width=Math.max(bW,100); out.height=Math.max(bH,100);
+  const ctx=out.getContext('2d'); ctx.fillStyle='#fff8f0'; ctx.fillRect(0,0,out.width,out.height);
 
-  // Add padding
-  const pad = 40;
-  minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const wDef=WRAPPERS.find(x=>x.key===wrapperKey);
+  if(wDef&&wDef.svg){const wNode=document.querySelector('#bouquetInner>div[style*="z-index:1"]');if(wNode){const wr=wNode.getBoundingClientRect();const wi=await loadImg(wDef.svg);if(wi){ctx.save();if(!wDef.isSvg)ctx.globalCompositeOperation='multiply';ctx.drawImage(wi,(wr.left-minX)*ES,(wr.top-minY)*ES,wr.width*ES,wr.height*ES);ctx.restore();}}}
 
-  // Clamp to viewport
-  minX = Math.max(0, minX); minY = Math.max(0, minY);
-  maxX = Math.min(window.innerWidth, maxX);
-  maxY = Math.min(window.innerHeight, maxY);
-
-  const bW = Math.round((maxX - minX) * ES);
-  const bH = Math.round((maxY - minY) * ES);
-
-  const out = document.createElement('canvas');
-  out.width  = Math.max(bW, 100);
-  out.height = Math.max(bH, 100);
-  const ctx = out.getContext('2d');
-  ctx.fillStyle = '#fff8f0';
-  ctx.fillRect(0, 0, out.width, out.height);
-
-  // Draw wrapper
-  const wDef = WRAPPERS.find(x => x.key === wrapperKey);
-  if (wDef && wDef.svg) {
-    const wNode = document.querySelector('#bouquetInner > div[style*="z-index:1"]');
-    if (wNode) {
-      const wr = wNode.getBoundingClientRect();
-      const wi = await loadImg(wDef.svg);
-      if (wi) ctx.drawImage(wi, (wr.left-minX)*ES, (wr.top-minY)*ES, wr.width*ES, wr.height*ES);
-    }
+  for(const node of nodes){
+    const nr=node.getBoundingClientRect();
+    const dx=(nr.left-minX)*ES,dy=(nr.top-minY)*ES,dw=nr.width*ES,dh=nr.height*ES;
+    const lc=node.querySelector('canvas');
+    if(lc){try{ctx.drawImage(lc,dx,dy,dw,dh);}catch(e){}}
+    else{const fid=node.dataset.fid;const f=bouquet.flowers.find(x=>x.id===fid);const info=f?(FLOWER_INFO[f.type]||FLOWER_INFO['Wildflower']):null;if(info&&info.svg){const fi=await loadImg(info.svg);if(fi){ctx.save();ctx.translate(dx+dw/2,dy+dh/2);ctx.rotate(((f.rotation||0)*Math.PI)/180);ctx.scale(f.mirrorH?-1:1,f.mirrorV?-1:1);ctx.drawImage(fi,-dw/2,-dh/2,dw,dh);ctx.restore();}}}
   }
 
-  // Draw each flower — live canvas for GLB, rendered SVG for others
-  for (const node of nodes) {
-    const nr = node.getBoundingClientRect();
-    const dx = (nr.left - minX) * ES;
-    const dy = (nr.top  - minY) * ES;
-    const dw = nr.width  * ES;
-    const dh = nr.height * ES;
-
-    const liveCanvas = node.querySelector('canvas');
-    if (liveCanvas) {
-      try { ctx.drawImage(liveCanvas, dx, dy, dw, dh); } catch(e){}
-    } else {
-      const fid = node.dataset.fid;
-      const f = bouquet.flowers.find(x => x.id === fid);
-      const info = f ? (FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower']) : null;
-      if (info && info.svg) {
-        const fi = await loadImg(info.svg);
-        if (fi) {
-          ctx.save();
-          ctx.translate(dx + dw/2, dy + dh/2);
-          ctx.rotate(((f.rotation||0) * Math.PI) / 180);
-          ctx.scale(f.mirrorH?-1:1, f.mirrorV?-1:1);
-          ctx.drawImage(fi, -dw/2, -dh/2, dw, dh);
-          ctx.restore();
-        }
-      }
-    }
-  }
-
-  // Draw ribbon
-  const rDef = RIBBONS.find(x => x.key === ribbonKey);
-  if (rDef && rDef.svg) {
-    const rNode = document.querySelector('#bouquetInner > div[style*="z-index:4"]');
-    if (rNode) {
-      const rr = rNode.getBoundingClientRect();
-      const ri = await loadImg(rDef.thumb || rDef.svg);
-      if (ri) ctx.drawImage(ri, (rr.left-minX)*ES, (rr.top-minY)*ES, rr.width*ES, rr.height*ES);
-    }
-  }
-
+  const rDef=RIBBONS.find(x=>x.key===ribbonKey);
+  if(rDef&&rDef.svg){const rNode=document.querySelector('#bouquetInner>div[style*="z-index:4"]');if(rNode){const rr=rNode.getBoundingClientRect();const ri=await loadImg(rDef.svg);if(ri)ctx.drawImage(ri,(rr.left-minX)*ES,(rr.top-minY)*ES,rr.width*ES,rr.height*ES);}}
   return out;
 }
-function openExportModal() { document.getElementById('exportModal').classList.add('open'); buildExportCanvas(1.5).then(c => { const p = document.getElementById('modalPreview'); p.innerHTML = ''; c.style.cssText = 'max-width:100%;height:auto;border-radius:8px'; p.appendChild(c); }); }
+
+function openExportModal() {
+  document.getElementById('exportModal').classList.add('open');
+  buildExportCanvas(1.5).then(c => {
+    const p=document.getElementById('modalPreview'); p.innerHTML='';
+    c.style.cssText='max-width:100%;height:auto;border-radius:8px'; p.appendChild(c);
+  });
+}
 function closeExportModal() { document.getElementById('exportModal').classList.remove('open'); }
 async function downloadPNG() {
-  const btn = document.querySelector('.modal-dl'); btn.textContent = 'Generating…';
-  try { const c = await buildExportCanvas(3); const a = document.createElement('a'); a.download = `bouquet-${Date.now()}.png`; a.href = c.toDataURL('image/png'); a.click(); closeExportModal(); showToast('PNG downloaded! 🌸'); }
-  catch (e) { btn.textContent = 'Error — retry'; }
+  const btn=document.querySelector('.modal-dl'); btn.textContent='Generating…';
+  try {
+    const c=await buildExportCanvas(3);
+    const a=document.createElement('a'); a.download=`bouquet-${Date.now()}.png`; a.href=c.toDataURL('image/png'); a.click();
+    closeExportModal(); showToast('PNG downloaded! 🌸');
+  } catch(e){ btn.textContent='Error — retry'; }
 }
 async function exportPDF() {
-  const c = await buildExportCanvas(3); const pa = document.getElementById('printArea');
-  pa.style.cssText = 'display:flex;align-items:center;justify-content:center;background:#fff;padding:40px;box-sizing:border-box;'; pa.innerHTML = '';
-  const wrap = document.createElement('div'); wrap.style.cssText = 'text-align:center;font-family:Georgia,serif;';
-  const img = document.createElement('img'); img.src = c.toDataURL('image/png'); img.style.cssText = 'max-width:480px;width:100%;height:auto;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.15)';
-  const t = document.createElement('h2'); t.style.cssText = 'margin-top:24px;font-size:22px;color:#1a0c0f'; t.textContent = '💐 ' + (bouquet.category || 'Custom') + ' Bouquet';
-  const s = document.createElement('p'); s.style.cssText = 'color:#999;font-size:13px;margin-top:6px'; s.textContent = `${bouquet.flowers.length} flower${bouquet.flowers.length !== 1 ? 's' : ''} · BloomAR`;
+  const c=await buildExportCanvas(3);
+  const pa=document.getElementById('printArea');
+  pa.style.cssText='display:flex;align-items:center;justify-content:center;background:#fff;padding:40px;box-sizing:border-box;'; pa.innerHTML='';
+  const wrap=document.createElement('div'); wrap.style.cssText='text-align:center;font-family:Georgia,serif;';
+  const img=document.createElement('img'); img.src=c.toDataURL('image/png'); img.style.cssText='max-width:480px;width:100%;height:auto;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.15)';
+  const t=document.createElement('h2'); t.style.cssText='margin-top:24px;font-size:22px;color:#1a0c0f'; t.textContent='💐 '+(bouquet.category||'Custom')+' Bouquet';
+  const s=document.createElement('p'); s.style.cssText='color:#999;font-size:13px;margin-top:6px'; s.textContent=`${bouquet.flowers.length} flower${bouquet.flowers.length!==1?'s':''} · BloomAR`;
   wrap.appendChild(img); wrap.appendChild(t); wrap.appendChild(s); pa.appendChild(wrap); closeExportModal();
-  setTimeout(() => { window.print(); setTimeout(() => { pa.style.display = 'none'; pa.innerHTML = ''; }, 500); }, 200);
+  setTimeout(()=>{ window.print(); setTimeout(()=>{ pa.style.display='none'; pa.innerHTML=''; },500); },200);
 }
 
-function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500); }
-
-// ── Save selected flower as picture ──────────────────────────────────────
-function saveFlowerPic() {
-  const f = getSelected(); if (!f) return;
-  const info = FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower'];
-  const sz = 400;
-
-  if (info.glb) {
-    // Capture the live WebGL canvas of this flower
-    const node = document.querySelector(`.flower-node[data-fid="${f.id}"]`);
-    const liveCanvas = node && node.querySelector('canvas');
-    if (liveCanvas) {
-      try {
-        const out = document.createElement('canvas');
-        out.width = sz; out.height = sz;
-        const ctx = out.getContext('2d');
-        ctx.fillStyle = '#fff8f0'; ctx.fillRect(0, 0, sz, sz);
-        ctx.drawImage(liveCanvas, 0, 0, sz, sz);
-        const a = document.createElement('a');
-        a.download = `${f.type}-${Date.now()}.png`;
-        a.href = out.toDataURL('image/png');
-        a.click();
-        showToast(`${info.emoji} ${f.type} saved!`);
-      } catch(e) { showToast('Try again — WebGL capture failed'); }
-    }
-  } else {
-    // SVG flower — draw on canvas
-    loadImg(info.svg).then(img => {
-      const out = document.createElement('canvas');
-      out.width = sz; out.height = sz;
-      const ctx = out.getContext('2d');
-      ctx.fillStyle = '#fff8f0'; ctx.fillRect(0, 0, sz, sz);
-      if (img) {
-        ctx.save();
-        ctx.translate(sz/2, sz/2);
-        ctx.rotate(((f.rotation||0)*Math.PI)/180);
-        ctx.scale(f.mirrorH?-1:1, f.mirrorV?-1:1);
-        ctx.drawImage(img, -sz/2, -sz/2, sz, sz);
-        ctx.restore();
-      }
-      const a = document.createElement('a');
-      a.download = `${f.type}-${Date.now()}.png`;
-      a.href = out.toDataURL('image/png');
-      a.click();
-      showToast(`${info.emoji} ${f.type} saved!`);
-    });
-  }
-}
+// ═══════════════════════════════════════════
+//  SAVE
+// ═══════════════════════════════════════════
 function saveBouquet() {
   sessionStorage.setItem('bloomar_current', JSON.stringify(bouquet));
-  let all = JSON.parse(localStorage.getItem('bloomar_bouquets') || '[]');
+  let all = JSON.parse(localStorage.getItem('bloomar_bouquets')||'[]');
   const idx = all.findIndex(x => x.id === bouquet.id);
-  if (idx > -1) all[idx] = bouquet; else all.unshift(bouquet);
+  if (idx>-1) all[idx]=bouquet; else all.unshift(bouquet);
   localStorage.setItem('bloomar_bouquets', JSON.stringify(all));
   showToast('Saved! 🌸');
 }
 
-// ── Swatches ──────────────────────────────────────────────────────────────
-const wOpts = document.getElementById('wrapperOpts');
-WRAPPERS.forEach(w => {
-  const el = document.createElement('div'); el.className = 'opt-item';
-  const isCurrent = wrapperKey === w.key;
-  const si = w.key === 'none' ? `<svg width="14" height="14" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>` : `<img src="${w.thumb || w.svg}" style="width:100%;height:100%;object-fit:contain;border-radius:12px;padding:2px">`;
-  el.innerHTML = `<div class="w-swatch${isCurrent ? ' active' : ''}" style="${w.key === 'none' ? 'border-style:dashed;background:rgba(255,255,255,.07)' : ''}">${si}</div><span class="opt-label${isCurrent ? ' active' : ''}">${w.label}</span>`;
-  el.onclick = () => { wrapperKey = w.key; wrapperScale = 1.0; wrapperOffX = 0; wrapperOffY = 0; bouquet.wrapper = w.key === 'none' ? null : { style: w.key, svg: w.svg, thumb: w.thumb, wscale: 1.0, woffx: 0, woffy: 0 }; document.getElementById('wrapScaleVal').textContent = '1.0×'; wOpts.querySelectorAll('.w-swatch').forEach(s => s.classList.remove('active')); wOpts.querySelectorAll('.opt-label').forEach(s => s.classList.remove('active')); el.querySelector('.w-swatch').classList.add('active'); el.querySelector('.opt-label').classList.add('active'); renderBouquet(); };
-  wOpts.appendChild(el);
-});
-
-const rOpts = document.getElementById('ribbonOpts');
-RIBBONS.forEach(r => {
-  const el = document.createElement('div'); el.className = 'opt-item';
-  const isCurrent = ribbonKey === r.key;
-  const si = r.key === 'none' ? `<svg width="14" height="14" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>` : `<img src="${r.thumb || r.svg}" style="width:100%;height:100%;object-fit:contain;border-radius:50%;padding:3px">`;
-  el.innerHTML = `<div class="r-swatch${isCurrent ? ' active' : ''}" style="${r.key === 'none' ? 'border-style:dashed;background:rgba(255,255,255,.07)' : r.color ? 'background:' + r.color + ';' : ''}">${si}</div><span class="opt-label${isCurrent ? ' active' : ''}">${r.label}</span>`;
-  el.onclick = () => { ribbonKey = r.key; ribbonScale = 1.0; ribbonOffX = 0; ribbonOffY = 0; bouquet.ribbon = r.key === 'none' ? null : { style: r.key, svg: r.svg, thumb: r.thumb, color: r.color, rscale: 1.0, roffx: 0, roffy: 0 }; document.getElementById('ribbonScaleVal').textContent = '1.0×'; rOpts.querySelectorAll('.r-swatch').forEach(s => s.classList.remove('active')); rOpts.querySelectorAll('.opt-label').forEach(s => s.classList.remove('active')); el.querySelector('.r-swatch').classList.add('active'); el.querySelector('.opt-label').classList.add('active'); renderBouquet(); };
-  rOpts.appendChild(el);
-});
-
-function setPTab(name) {
-  ['wrapper', 'ribbon', 'move'].forEach(t => {
-    document.getElementById('ptab-' + t).classList.toggle('active', t === name);
-    const c = document.getElementById('ptab-content-' + t);
-    if (c) c.style.display = t === name ? 'block' : 'none';
-  });
+function saveFlowerPic() {
+  const f=getSelected(); if(!f)return;
+  const info=FLOWER_INFO[f.type]||FLOWER_INFO['Wildflower'];
+  const sz=400;
+  if(info.glb){
+    const node=document.querySelector(`.flower-node[data-fid="${f.id}"]`);
+    const lc=node&&node.querySelector('canvas');
+    if(lc){try{const out=document.createElement('canvas');out.width=sz;out.height=sz;const ctx=out.getContext('2d');ctx.fillStyle='#fff8f0';ctx.fillRect(0,0,sz,sz);ctx.drawImage(lc,0,0,sz,sz);const a=document.createElement('a');a.download=`${f.type}-${Date.now()}.png`;a.href=out.toDataURL('image/png');a.click();showToast(`${info.emoji} ${f.type} saved!`);}catch(e){showToast('WebGL capture failed');}}
+  } else {
+    loadImg(info.svg).then(img=>{const out=document.createElement('canvas');out.width=sz;out.height=sz;const ctx=out.getContext('2d');ctx.fillStyle='#fff8f0';ctx.fillRect(0,0,sz,sz);if(img){ctx.save();ctx.translate(sz/2,sz/2);ctx.rotate(((f.rotation||0)*Math.PI)/180);ctx.scale(f.mirrorH?-1:1,f.mirrorV?-1:1);ctx.drawImage(img,-sz/2,-sz/2,sz,sz);ctx.restore();}const a=document.createElement('a');a.download=`${f.type}-${Date.now()}.png`;a.href=out.toDataURL('image/png');a.click();showToast(`${info.emoji} ${f.type} saved!`);});
+  }
 }
 
-window.addEventListener('load', () => {
-  if (!bouquet.flowers.length) {
-    document.getElementById('bouquetInner').innerHTML = '<div style="text-align:center;padding:30px 20px"><span style="font-size:54px">💐</span><br><span style="color:rgba(255,255,255,.4);font-size:13px;margin-top:8px;display:block">Add flowers from the editor</span></div>';
-    document.getElementById('footerCount').textContent = '0 flowers · Custom';
-    return;
-  }
-  renderBouquet();
-});
+// ═══════════════════════════════════════════
+//  UTILITIES
+// ═══════════════════════════════════════════
+function showToast(msg) {
+  const t=document.getElementById('toast'); t.textContent=msg;
+  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+window.addEventListener('load', () => { renderBouquet(); });
 </script>
 {% endblock %}

@@ -2,8 +2,6 @@ import json
 import random
 import io
 import os
-import numpy as np
-from PIL import Image
 from django.shortcuts import render
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -19,6 +17,18 @@ def camera(request):      return render(request, 'camera.html')
 def editor(request):      return render(request, 'editor.html')
 def ar_preview(request):  return render(request, 'ar_preview.html')
 def category(request):    return render(request, 'category.html')
+
+
+def _load_detection_dependencies():
+    try:
+        import numpy as np
+        from PIL import Image
+    except Exception as exc:
+        raise RuntimeError(
+            "Flower detection dependencies are unavailable. "
+            "Install Pillow and numpy in the deployment environment."
+        ) from exc
+    return np, Image
 
 
 # ─────────────────────────────────────────────
@@ -44,11 +54,12 @@ def service_worker(request):
 
 # ─────────────────────────────────────────────
 #  Flower definitions — (name, hue_ranges, sat_min, val_min, val_max, priority)
+#  FIX: Rose priority raised to 10, Sunflower lowered to 8
 # ─────────────────────────────────────────────
 FLOWER_COLORS = [
-    ("Sunflower", [(25, 65)],              120, 120, 255, 10),
+    ("Rose",      [(0, 15), (340, 360)],   130,  40, 240, 10),  # FIX: priority 8→10, wider range
+    ("Sunflower", [(25, 65)],              120, 120, 255,  8),  # FIX: priority 10→8
     ("Lily",      [(10, 28)],              120, 100, 255,  9),
-    ("Rose",      [(0, 14), (346, 360)],   110,  50, 220,  8),
     ("Hibiscus",  [(0, 12), (348, 360)],   150,  30, 180,  7),
     ("Tulip",     [(300, 345)],             90,  80, 255,  6),
     ("Cosmos",    [(280, 320)],             80,  70, 255,  5),
@@ -102,6 +113,7 @@ def rgb_to_hsv(p):
 #  Main detection function
 # ─────────────────────────────────────────────
 def detect_flower_by_color(image_bytes: bytes):
+    np, Image = _load_detection_dependencies()
     img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
 
     # ── Crop center 55% — ignore edges (background, hands, clothing) ──────
@@ -118,7 +130,11 @@ def detect_flower_by_color(image_bytes: bytes):
     is_white = (sat < 45)  & (val > 185)
     is_dark  =               (val < 25)
     is_green = (hue >= 65)  & (hue <= 165) & (sat > 35)
-    is_skin  = (hue >= 5)   & (hue <= 25)  & (sat > 20) & (sat < 110) & (val > 150)
+
+    # FIX: Old range (5-25) overlapped with red flowers (hue ~0-15).
+    # Tightened to (8-22) with stricter sat/val so red petals are NOT filtered.
+    is_skin  = (hue >= 8)   & (hue <= 22)  & (sat > 20) & (sat < 90)  & (val > 170)
+
     is_blue  = (hue >= 185) & (hue <= 260) & (sat > 40)
 
     valid       = ~is_white & ~is_dark & ~is_green & ~is_skin & ~is_blue
@@ -154,12 +170,23 @@ def detect_flower_by_color(image_bytes: bytes):
         print(f"[detect] Score too low ({best_score:.3f}), fallback.")
         return None
 
-    # ── Dominant color from valid pixels ──────────────────────────────────
+    # ── FIX: Dominant color via bucketing (mode) instead of mean ──────────
+    # Mean gives grayish/washed-out color. Mode gives the actual dominant hue.
     raw    = (pixels * 255).astype(np.uint8)
     flat_r = raw[:,:,0][valid]
     flat_g = raw[:,:,1][valid]
     flat_b = raw[:,:,2][valid]
-    dom    = f"#{int(np.mean(flat_r)):02X}{int(np.mean(flat_g)):02X}{int(np.mean(flat_b)):02X}"
+
+    buckets_r = (flat_r // 32) * 32
+    buckets_g = (flat_g // 32) * 32
+    buckets_b = (flat_b // 32) * 32
+    combined  = buckets_r.astype(np.int64) * 65536 + buckets_g.astype(np.int64) * 256 + buckets_b.astype(np.int64)
+    unique, counts = np.unique(combined, return_counts=True)
+    most_common    = unique[np.argmax(counts)]
+    mr  = int((most_common >> 16) & 0xFF)
+    mg  = int((most_common >> 8)  & 0xFF)
+    mb  = int(most_common         & 0xFF)
+    dom = f"#{mr:02X}{mg:02X}{mb:02X}"
 
     conf = min(0.95, max(0.38, best_score * 3.2))
     print(f"[detect] ✅ {best} | conf={conf:.2f} | color={dom}")
@@ -203,6 +230,11 @@ def detect_flower(request):
             "notes":          result["notes"],
         })
 
+    except RuntimeError as exc:
+        return JsonResponse({
+            "detected": False,
+            "error": str(exc),
+        }, status=503)
     except Exception as exc:
         import traceback; traceback.print_exc()
         print(f"[detect_flower] ❌ {exc}")
