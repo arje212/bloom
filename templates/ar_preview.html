@@ -106,7 +106,7 @@ body{
   background:var(--pink-dim);padding:2px 4px;border-radius:6px;text-align:center}
 
 /* ═══════════════════════════════════════════
-   BOUQUET OVERLAY — FIX: transparent backgrounds
+   BOUQUET OVERLAY
 ═══════════════════════════════════════════ */
 .bouquet-overlay{
   position:fixed;inset:0;z-index:10;
@@ -579,8 +579,7 @@ const RIBBONS = [
 ];
 
 // ═══════════════════════════════════════════
-//  SVG INLINE CACHE — avoids white background from <img> tags
-//  fetch SVG text once, inject as inline SVG into DOM
+//  SVG INLINE CACHE
 // ═══════════════════════════════════════════
 const svgCache = {};
 function fetchSVGInline(url) {
@@ -602,7 +601,6 @@ function injectSVG(container, svgText, extraStyle = '') {
   svgEl.setAttribute('height', '100%');
   svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   svgEl.style.cssText = `display:block;pointer-events:none;overflow:visible;background:transparent;${extraStyle}`;
-  // Remove obvious full-canvas background rectangles that can make transparent assets appear boxed.
   svgEl.querySelectorAll('rect').forEach(r => {
     const width = (r.getAttribute('width') || '').trim();
     const height = (r.getAttribute('height') || '').trim();
@@ -648,7 +646,6 @@ function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
   renderer.setSize(px, px);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
-  // FIX: ensure WebGL canvas is fully transparent
   renderer.setClearColor(0x000000, 0);
 
   const scene  = new THREE.Scene();
@@ -678,7 +675,6 @@ function makeThreeCanvas(glbPath, sizePx, mirrorH, mirrorV, onReady) {
     scene.add(model);
 
     const canvas = renderer.domElement;
-    // FIX: canvas must be fully transparent — no background at all
     canvas.style.cssText = 'width:100%!important;height:100%!important;display:block;pointer-events:none;cursor:inherit;touch-action:none;border-radius:50%;background:transparent!important;';
     canvas._modelRef = model;
 
@@ -837,15 +833,17 @@ bouquet.flowers.forEach(f => {
   if (f.size      === undefined) f.size      = 1.0;
 });
 
-let scale           = 1.2;
-let wrapperKey      = bouquet.wrapper?.style  || 'none';
-let wrapperScale    = bouquet.wrapper?.wscale || 1.0;
-let wrapperOffX     = bouquet.wrapper?.woffx  || 0;
-let wrapperOffY     = bouquet.wrapper?.woffy  || 0;
-let ribbonKey       = bouquet.ribbon?.style   || 'none';
-let ribbonScale     = bouquet.ribbon?.rscale  || 1.0;
-let ribbonOffX      = bouquet.ribbon?.roffx   || 0;
-let ribbonOffY      = bouquet.ribbon?.roffy   || 0;
+let scale = 1.2;
+
+let wrapperKey   = bouquet.wrapper?.style  || 'none';
+let wrapperScale = bouquet.wrapper?.wscale ?? 1.0;
+let wrapperOffX  = bouquet.wrapper?.woffx  ?? 0;
+let wrapperOffY  = bouquet.wrapper?.woffy  ?? 0;
+let ribbonKey    = bouquet.ribbon?.style   || 'none';
+let ribbonScale  = bouquet.ribbon?.rscale  ?? 1.0;
+let ribbonOffX   = bouquet.ribbon?.roffx   ?? 0;
+let ribbonOffY   = bouquet.ribbon?.roffy   ?? 0;
+
 let selectedFlowerId = null;
 let wrapperSelected  = false;
 let ribbonSelected   = false;
@@ -898,7 +896,7 @@ function getBasePositions(count, sc) {
 }
 
 // ═══════════════════════════════════════════
-//  RENDER — ALL WHITE BACKGROUND FIXES APPLIED
+//  RENDER
 // ═══════════════════════════════════════════
 function renderBouquet() {
   const W = 200 * scale, H = 280 * scale, cx = W / 2, cy = H * 0.33;
@@ -909,7 +907,6 @@ function renderBouquet() {
   inner.style.height = H + 'px';
   inner.style.position = 'relative';
   inner.style.overflow = 'visible';
-  // FIX 1: force transparent on all container elements
   inner.style.background = 'transparent';
   stage.style.background = 'transparent';
 
@@ -930,10 +927,10 @@ function renderBouquet() {
   const wDef = WRAPPERS.find(x => x.key === wrapperKey);
   if (wDef && wDef.key !== 'none') {
     const wNode = document.createElement('div');
+    wNode.dataset.role = 'wrapper'; // ← tag for export lookup
     const wW = W * 0.85 * wrapperScale, wH = H * 0.72 * wrapperScale;
     const wLeft = cx - wW/2 + wrapperOffX, wTop = H - wH + wrapperOffY;
 
-    // FIX 2: background:transparent on wrapper container — no white box
     wNode.style.cssText = `position:absolute;left:${wLeft}px;top:${wTop}px;width:${wW}px;height:${wH}px;z-index:1;cursor:pointer;touch-action:none;background:transparent;`;
 
     if (wrapperSelected) {
@@ -982,7 +979,6 @@ function renderBouquet() {
     const node = document.createElement('div');
     node.className = 'flower-node' + (isSelected ? ' selected' : '');
     node.dataset.fid = f.id;
-    // FIX 4: background:transparent on flower nodes
     node.style.cssText = `position:absolute;left:${f.absX-sz/2}px;top:${f.absY-sz/2}px;width:${sz}px;height:${sz}px;z-index:${isSelected ? 100 : i+2};background:transparent;`;
     const ring = document.createElement('div'); ring.className = 'flower-sel-ring'; node.appendChild(ring);
 
@@ -1071,7 +1067,6 @@ function renderBouquet() {
     const node = document.createElement('div');
     node.className = 'flower-node' + (isSelected ? ' selected' : '');
     node.dataset.fid = fil.id;
-    // FIX 5: transparent background on filler nodes
     node.style.cssText = `position:absolute;left:${fil.absX-sz/2}px;top:${fil.absY-sz/2}px;width:${sz}px;height:${sz}px;z-index:${isSelected?100:i+2};cursor:pointer;touch-action:none;background:transparent;`;
 
     const ring = document.createElement('div'); ring.className = 'flower-sel-ring'; node.appendChild(ring);
@@ -1135,14 +1130,13 @@ function renderBouquet() {
   const rDef = RIBBONS.find(x => x.key === ribbonKey);
   if (rDef && rDef.key !== 'none') {
     const rNode = document.createElement('div');
+    rNode.dataset.role = 'ribbon'; // ← tag for export lookup
     const rW = W * 0.55 * ribbonScale, rH = H * 0.22 * ribbonScale;
     const rLeft = cx - rW/2 + ribbonOffX, rTop = H * 0.60 - rH/2 + ribbonOffY;
-    // FIX 6: transparent on ribbon node too
     rNode.style.cssText = `position:absolute;left:${rLeft}px;top:${rTop}px;width:${rW}px;height:${rH}px;z-index:4;cursor:pointer;touch-action:none;background:transparent;`;
     if (ribbonSelected) { const ring = document.createElement('div'); ring.className = 'ribbon-selected-ring'; rNode.appendChild(ring); }
 
     if (rDef.svg) {
-      // FIX: inline SVG fetch for ribbon too — no white background from <img>
       fetchSVGInline(rDef.svg)
         .then(svgText => injectSVG(rNode, svgText))
         .catch(() => {
@@ -1365,8 +1359,14 @@ WRAPPERS.forEach(w => {
   el.addEventListener('click', () => {
     wrapperKey = w.key; wrapperScale = 1.0; wrapperOffX = 0; wrapperOffY = 0;
     bouquet.wrapper = w.key === 'none' ? null : {
-      style: w.key, svg: w.svg, thumb: w.thumb, bg: w.bg, isSvg: w.isSvg,
-      wscale: 1.0, woffx: 0, woffy: 0
+      style: w.key,
+      svg: w.svg,
+      thumb: w.thumb,
+      bg: w.bg,
+      isSvg: w.isSvg,
+      wscale: 1.0,
+      woffx: 0,
+      woffy: 0
     };
     document.getElementById('wrapScaleVal').textContent = '1.0×';
     wrappersOpts.querySelectorAll('.wrap-swatch').forEach(s => s.classList.remove('active'));
@@ -1391,7 +1391,14 @@ RIBBONS.forEach(r => {
   el.innerHTML = `<div class="rib-swatch${isCurrent?' active':''}" style="${swatchStyle}">${inner}</div><span class="opt-label${isCurrent?' active':''}">${r.label}</span>`;
   el.addEventListener('click', () => {
     ribbonKey = r.key; ribbonScale = 1.0; ribbonOffX = 0; ribbonOffY = 0;
-    bouquet.ribbon = r.key === 'none' ? null : { style:r.key, svg:r.svg||null, color:r.color, rscale:1.0, roffx:0, roffy:0 };
+    bouquet.ribbon = r.key === 'none' ? null : {
+      style: r.key,
+      svg: r.svg || null,
+      color: r.color,
+      rscale: 1.0,
+      roffx: 0,
+      roffy: 0
+    };
     document.getElementById('ribbonScaleVal').textContent = '1.0×';
     ribbonsOpts.querySelectorAll('.rib-swatch').forEach(s=>s.classList.remove('active'));
     ribbonsOpts.querySelectorAll('.opt-label').forEach(s=>s.classList.remove('active'));
@@ -1404,103 +1411,268 @@ RIBBONS.forEach(r => {
 });
 
 // ═══════════════════════════════════════════
-//  EXPORT
+//  EXPORT — FIXED
 // ═══════════════════════════════════════════
+
+// ── Convert SVG URL → blob: URL to avoid canvas taint ──
+async function svgToDataURL(url) {
+  try {
+    // Use cached text if already fetched for display
+    const text = svgCache[url] || await fetch(url).then(r => {
+      if (!r.ok) throw new Error('SVG fetch failed: ' + url);
+      return r.text();
+    });
+    if (!svgCache[url]) svgCache[url] = text;
+    const blob = new Blob([text], { type: 'image/svg+xml' });
+    return URL.createObjectURL(blob);
+  } catch (e) {
+    console.warn('svgToDataURL failed:', url, e);
+    return null;
+  }
+}
+
+// ── Load image from any src (blob: URLs skip crossOrigin) ──
 async function loadImg(src) {
   return new Promise(res => {
     const img = new Image();
-    if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
-    img.onload = () => res(img); img.onerror = () => res(null);
-    img.src = src + (src.startsWith('data:') ? '' : '?nc=' + Date.now());
+    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload  = () => res(img);
+    img.onerror = () => res(null);
+    img.src = src;
   });
 }
 
+// ── Main export builder ──
 async function buildExportCanvas(ES) {
   const nodes = Array.from(document.querySelectorAll('.flower-node'));
-  if (!nodes.length) {
-    const c = document.createElement('canvas'); c.width=400; c.height=500;
-    const ctx = c.getContext('2d'); ctx.fillStyle='#fff8f0'; ctx.fillRect(0,0,400,500);
-    return c;
-  }
-  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+
+  // ── Compute bounding box from ALL bouquetInner children + flower nodes ──
+  const innerRect = document.getElementById('bouquetInner').getBoundingClientRect();
+  let minX = innerRect.left, minY = innerRect.top,
+      maxX = innerRect.right, maxY = innerRect.bottom;
+
+  // Expand for flower nodes
   nodes.forEach(n => {
     const r = n.getBoundingClientRect();
-    minX=Math.min(minX,r.left); minY=Math.min(minY,r.top);
-    maxX=Math.max(maxX,r.right); maxY=Math.max(maxY,r.bottom);
+    minX = Math.min(minX, r.left);   minY = Math.min(minY, r.top);
+    maxX = Math.max(maxX, r.right);  maxY = Math.max(maxY, r.bottom);
   });
-  const pad=40; minX-=pad; minY-=pad; maxX+=pad; maxY+=pad;
-  minX=Math.max(0,minX); minY=Math.max(0,minY);
-  maxX=Math.min(window.innerWidth,maxX); maxY=Math.min(window.innerHeight,maxY);
-  const bW=Math.round((maxX-minX)*ES), bH=Math.round((maxY-minY)*ES);
-  const out=document.createElement('canvas'); out.width=Math.max(bW,100); out.height=Math.max(bH,100);
-  const ctx=out.getContext('2d'); ctx.fillStyle='#fff8f0'; ctx.fillRect(0,0,out.width,out.height);
 
-  const wDef=WRAPPERS.find(x=>x.key===wrapperKey);
-  if(wDef&&wDef.svg){const wNode=document.querySelector('#bouquetInner>div[style*="z-index:1"]');if(wNode){const wr=wNode.getBoundingClientRect();const wi=await loadImg(wDef.svg);if(wi){ctx.save();if(!wDef.isSvg)ctx.globalCompositeOperation='multiply';ctx.drawImage(wi,(wr.left-minX)*ES,(wr.top-minY)*ES,wr.width*ES,wr.height*ES);ctx.restore();}}}
+  // Expand for wrapper + ribbon nodes
+  Array.from(document.querySelectorAll('#bouquetInner > div')).forEach(n => {
+    const r = n.getBoundingClientRect();
+    minX = Math.min(minX, r.left);   minY = Math.min(minY, r.top);
+    maxX = Math.max(maxX, r.right);  maxY = Math.max(maxY, r.bottom);
+  });
 
-  for(const node of nodes){
-    const nr=node.getBoundingClientRect();
-    const dx=(nr.left-minX)*ES,dy=(nr.top-minY)*ES,dw=nr.width*ES,dh=nr.height*ES;
-    const lc=node.querySelector('canvas');
-    if(lc){try{ctx.drawImage(lc,dx,dy,dw,dh);}catch(e){}}
-    else{const fid=node.dataset.fid;const f=bouquet.flowers.find(x=>x.id===fid);const info=f?(FLOWER_INFO[f.type]||FLOWER_INFO['Wildflower']):null;if(info&&info.svg){const fi=await loadImg(info.svg);if(fi){ctx.save();ctx.translate(dx+dw/2,dy+dh/2);ctx.rotate(((f.rotation||0)*Math.PI)/180);ctx.scale(f.mirrorH?-1:1,f.mirrorV?-1:1);ctx.drawImage(fi,-dw/2,-dh/2,dw,dh);ctx.restore();}}}
+  const pad = 50;
+  minX = Math.max(0, minX - pad);   minY = Math.max(0, minY - pad);
+  maxX = Math.min(window.innerWidth,  maxX + pad);
+  maxY = Math.min(window.innerHeight, maxY + pad);
+
+  const out = document.createElement('canvas');
+  out.width  = Math.max(Math.round((maxX - minX) * ES), 100);
+  out.height = Math.max(Math.round((maxY - minY) * ES), 100);
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#fff8f0';
+  ctx.fillRect(0, 0, out.width, out.height);
+
+  // ── 1. Draw Wrapper (data-role="wrapper") ──
+  const wDef = WRAPPERS.find(x => x.key === wrapperKey);
+  if (wDef && wDef.key !== 'none' && wDef.svg) {
+    const wNode = document.querySelector('#bouquetInner > [data-role="wrapper"]');
+    if (wNode) {
+      const wr = wNode.getBoundingClientRect();
+      const blobUrl = await svgToDataURL(wDef.svg);
+      if (blobUrl) {
+        const wi = await loadImg(blobUrl);
+        URL.revokeObjectURL(blobUrl);
+        if (wi) {
+          ctx.save();
+          // SVG wrappers look better with multiply so underlying flowers show through
+          ctx.globalCompositeOperation = 'multiply';
+          ctx.drawImage(wi,
+            (wr.left - minX) * ES, (wr.top - minY) * ES,
+            wr.width * ES, wr.height * ES
+          );
+          ctx.restore();
+        }
+      }
+    }
   }
 
-  const rDef=RIBBONS.find(x=>x.key===ribbonKey);
-  if(rDef&&rDef.svg){const rNode=document.querySelector('#bouquetInner>div[style*="z-index:4"]');if(rNode){const rr=rNode.getBoundingClientRect();const ri=await loadImg(rDef.svg);if(ri)ctx.drawImage(ri,(rr.left-minX)*ES,(rr.top-minY)*ES,rr.width*ES,rr.height*ES);}}
+  // ── 2. Draw Flowers & Fillers ──
+  for (const node of nodes) {
+    const nr = node.getBoundingClientRect();
+    const dx = (nr.left - minX) * ES, dy = (nr.top  - minY) * ES;
+    const dw = nr.width * ES,         dh = nr.height * ES;
+
+    // 3D WebGL canvas — drawImage directly (already same-origin)
+    const lc = node.querySelector('canvas');
+    if (lc) {
+      try { ctx.drawImage(lc, dx, dy, dw, dh); } catch (e) { /* skip tainted */ }
+      continue;
+    }
+
+    // 2D fallback — draw emoji centered
+    const fid  = node.dataset.fid;
+    const f    = bouquet.flowers.find(x => x.id === fid)
+              || (bouquet.fillers || []).find(x => x.id === fid);
+    if (!f) continue;
+    const info = FLOWER_INFO[f.type] || FILLER_INFO[f.type];
+    if (!info) continue;
+
+    ctx.save();
+    ctx.translate(dx + dw / 2, dy + dh / 2);
+    ctx.rotate(((f.rotation || 0) * Math.PI) / 180);
+    ctx.scale(f.mirrorH ? -1 : 1, f.mirrorV ? -1 : 1);
+    ctx.font          = `${Math.round(dw * 0.72)}px serif`;
+    ctx.textAlign     = 'center';
+    ctx.textBaseline  = 'middle';
+    ctx.fillText(info.emoji || '🌸', 0, 0);
+    ctx.restore();
+  }
+
+  // ── 3. Draw Ribbon (data-role="ribbon") ──
+  const rDef = RIBBONS.find(x => x.key === ribbonKey);
+  if (rDef && rDef.key !== 'none' && rDef.svg) {
+    const rNode = document.querySelector('#bouquetInner > [data-role="ribbon"]');
+    if (rNode) {
+      const rr = rNode.getBoundingClientRect();
+      const blobUrl = await svgToDataURL(rDef.svg);
+      if (blobUrl) {
+        const ri = await loadImg(blobUrl);
+        URL.revokeObjectURL(blobUrl);
+        if (ri) {
+          ctx.drawImage(ri,
+            (rr.left - minX) * ES, (rr.top - minY) * ES,
+            rr.width * ES, rr.height * ES
+          );
+        }
+      }
+    }
+  }
+
   return out;
 }
 
 function openExportModal() {
   document.getElementById('exportModal').classList.add('open');
+  const p = document.getElementById('modalPreview');
+  p.innerHTML = '<span style="color:#aaa;font-size:13px">Generating preview…</span>';
   buildExportCanvas(1.5).then(c => {
-    const p=document.getElementById('modalPreview'); p.innerHTML='';
-    c.style.cssText='max-width:100%;height:auto;border-radius:8px'; p.appendChild(c);
+    p.innerHTML = '';
+    c.style.cssText = 'max-width:100%;height:auto;border-radius:8px';
+    p.appendChild(c);
   });
 }
 function closeExportModal() { document.getElementById('exportModal').classList.remove('open'); }
+
 async function downloadPNG() {
-  const btn=document.querySelector('.modal-dl'); btn.textContent='Generating…';
+  const btn = document.querySelector('.modal-dl');
+  btn.textContent = 'Generating…';
   try {
-    const c=await buildExportCanvas(3);
-    const a=document.createElement('a'); a.download=`bouquet-${Date.now()}.png`; a.href=c.toDataURL('image/png'); a.click();
-    closeExportModal(); showToast('PNG downloaded! 🌸');
-  } catch(e){ btn.textContent='Error — retry'; }
+    const c = await buildExportCanvas(3);
+    const a = document.createElement('a');
+    a.download = `bouquet-${Date.now()}.png`;
+    a.href = c.toDataURL('image/png');
+    a.click();
+    closeExportModal();
+    showToast('PNG downloaded! 🌸');
+  } catch (e) {
+    console.error(e);
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download PNG`;
+    showToast('Export failed — try again');
+  }
 }
+
 async function exportPDF() {
-  const c=await buildExportCanvas(3);
-  const pa=document.getElementById('printArea');
-  pa.style.cssText='display:flex;align-items:center;justify-content:center;background:#fff;padding:40px;box-sizing:border-box;'; pa.innerHTML='';
-  const wrap=document.createElement('div'); wrap.style.cssText='text-align:center;font-family:Georgia,serif;';
-  const img=document.createElement('img'); img.src=c.toDataURL('image/png'); img.style.cssText='max-width:480px;width:100%;height:auto;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.15)';
-  const t=document.createElement('h2'); t.style.cssText='margin-top:24px;font-size:22px;color:#1a0c0f'; t.textContent='💐 '+(bouquet.category||'Custom')+' Bouquet';
-  const s=document.createElement('p'); s.style.cssText='color:#999;font-size:13px;margin-top:6px'; s.textContent=`${bouquet.flowers.length} flower${bouquet.flowers.length!==1?'s':''} · BloomAR`;
-  wrap.appendChild(img); wrap.appendChild(t); wrap.appendChild(s); pa.appendChild(wrap); closeExportModal();
-  setTimeout(()=>{ window.print(); setTimeout(()=>{ pa.style.display='none'; pa.innerHTML=''; },500); },200);
+  const c = await buildExportCanvas(3);
+  const pa = document.getElementById('printArea');
+  pa.style.cssText = 'display:flex;align-items:center;justify-content:center;background:#fff;padding:40px;box-sizing:border-box;';
+  pa.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'text-align:center;font-family:Georgia,serif;';
+  const img = document.createElement('img');
+  img.src = c.toDataURL('image/png');
+  img.style.cssText = 'max-width:480px;width:100%;height:auto;border-radius:12px;box-shadow:0 8px 40px rgba(0,0,0,.15)';
+  const t = document.createElement('h2');
+  t.style.cssText = 'margin-top:24px;font-size:22px;color:#1a0c0f';
+  t.textContent = '💐 ' + (bouquet.category || 'Custom') + ' Bouquet';
+  const s = document.createElement('p');
+  s.style.cssText = 'color:#999;font-size:13px;margin-top:6px';
+  s.textContent = `${bouquet.flowers.length} flower${bouquet.flowers.length !== 1 ? 's' : ''} · BloomAR`;
+  wrap.appendChild(img); wrap.appendChild(t); wrap.appendChild(s); pa.appendChild(wrap);
+  closeExportModal();
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => { pa.style.display = 'none'; pa.innerHTML = ''; }, 500);
+  }, 200);
 }
 
 // ═══════════════════════════════════════════
 //  SAVE
 // ═══════════════════════════════════════════
 function saveBouquet() {
+  if (bouquet.wrapper) {
+    bouquet.wrapper.wscale = wrapperScale;
+    bouquet.wrapper.woffx  = wrapperOffX;
+    bouquet.wrapper.woffy  = wrapperOffY;
+  }
+  if (bouquet.ribbon) {
+    bouquet.ribbon.rscale = ribbonScale;
+    bouquet.ribbon.roffx  = ribbonOffX;
+    bouquet.ribbon.roffy  = ribbonOffY;
+  }
   sessionStorage.setItem('bloomar_current', JSON.stringify(bouquet));
-  let all = JSON.parse(localStorage.getItem('bloomar_bouquets')||'[]');
+  let all = JSON.parse(localStorage.getItem('bloomar_bouquets') || '[]');
   const idx = all.findIndex(x => x.id === bouquet.id);
-  if (idx>-1) all[idx]=bouquet; else all.unshift(bouquet);
+  if (idx > -1) all[idx] = bouquet; else all.unshift(bouquet);
   localStorage.setItem('bloomar_bouquets', JSON.stringify(all));
   showToast('Saved! 🌸');
 }
 
 function saveFlowerPic() {
-  const f=getSelected(); if(!f)return;
-  const info=FLOWER_INFO[f.type]||FLOWER_INFO['Wildflower'];
-  const sz=400;
-  if(info.glb){
-    const node=document.querySelector(`.flower-node[data-fid="${f.id}"]`);
-    const lc=node&&node.querySelector('canvas');
-    if(lc){try{const out=document.createElement('canvas');out.width=sz;out.height=sz;const ctx=out.getContext('2d');ctx.fillStyle='#fff8f0';ctx.fillRect(0,0,sz,sz);ctx.drawImage(lc,0,0,sz,sz);const a=document.createElement('a');a.download=`${f.type}-${Date.now()}.png`;a.href=out.toDataURL('image/png');a.click();showToast(`${info.emoji} ${f.type} saved!`);}catch(e){showToast('WebGL capture failed');}}
+  const f = getSelected(); if (!f) return;
+  const info = FLOWER_INFO[f.type] || FLOWER_INFO['Wildflower'];
+  const sz = 400;
+  if (info.glb) {
+    const node = document.querySelector(`.flower-node[data-fid="${f.id}"]`);
+    const lc = node && node.querySelector('canvas');
+    if (lc) {
+      try {
+        const out = document.createElement('canvas'); out.width = sz; out.height = sz;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#fff8f0'; ctx.fillRect(0, 0, sz, sz);
+        ctx.drawImage(lc, 0, 0, sz, sz);
+        const a = document.createElement('a');
+        a.download = `${f.type}-${Date.now()}.png`;
+        a.href = out.toDataURL('image/png');
+        a.click();
+        showToast(`${info.emoji} ${f.type} saved!`);
+      } catch (e) { showToast('WebGL capture failed'); }
+    }
   } else {
-    loadImg(info.svg).then(img=>{const out=document.createElement('canvas');out.width=sz;out.height=sz;const ctx=out.getContext('2d');ctx.fillStyle='#fff8f0';ctx.fillRect(0,0,sz,sz);if(img){ctx.save();ctx.translate(sz/2,sz/2);ctx.rotate(((f.rotation||0)*Math.PI)/180);ctx.scale(f.mirrorH?-1:1,f.mirrorV?-1:1);ctx.drawImage(img,-sz/2,-sz/2,sz,sz);ctx.restore();}const a=document.createElement('a');a.download=`${f.type}-${Date.now()}.png`;a.href=out.toDataURL('image/png');a.click();showToast(`${info.emoji} ${f.type} saved!`);});
+    loadImg(info.svg).then(img => {
+      const out = document.createElement('canvas'); out.width = sz; out.height = sz;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#fff8f0'; ctx.fillRect(0, 0, sz, sz);
+      if (img) {
+        ctx.save();
+        ctx.translate(sz/2, sz/2);
+        ctx.rotate(((f.rotation || 0) * Math.PI) / 180);
+        ctx.scale(f.mirrorH ? -1 : 1, f.mirrorV ? -1 : 1);
+        ctx.drawImage(img, -sz/2, -sz/2, sz, sz);
+        ctx.restore();
+      }
+      const a = document.createElement('a');
+      a.download = `${f.type}-${Date.now()}.png`;
+      a.href = out.toDataURL('image/png');
+      a.click();
+      showToast(`${info.emoji} ${f.type} saved!`);
+    });
   }
 }
 
@@ -1508,10 +1680,40 @@ function saveFlowerPic() {
 //  UTILITIES
 // ═══════════════════════════════════════════
 function showToast(msg) {
-  const t=document.getElementById('toast'); t.textContent=msg;
-  t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 2600);
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-window.addEventListener('load', () => { renderBouquet(); });
+function restoreSwatchHighlights() {
+  if (wrapperKey !== 'none') {
+    wrappersOpts.querySelectorAll('.opt-item').forEach(el => {
+      const lbl = el.querySelector('.opt-label'); if (!lbl) return;
+      const w = WRAPPERS.find(x => x.label === lbl.textContent.trim());
+      if (w && w.key === wrapperKey) {
+        el.querySelector('.wrap-swatch')?.classList.add('active');
+        lbl.classList.add('active');
+      }
+    });
+  }
+  if (ribbonKey !== 'none') {
+    ribbonsOpts.querySelectorAll('.opt-item').forEach(el => {
+      const lbl = el.querySelector('.opt-label'); if (!lbl) return;
+      const r = RIBBONS.find(x => x.label === lbl.textContent.trim());
+      if (r && r.key === ribbonKey) {
+        el.querySelector('.rib-swatch')?.classList.add('active');
+        lbl.classList.add('active');
+      }
+    });
+  }
+  document.getElementById('wrapScaleVal').textContent  = wrapperScale.toFixed(1) + '×';
+  document.getElementById('ribbonScaleVal').textContent = ribbonScale.toFixed(1) + '×';
+}
+
+window.addEventListener('load', () => {
+  restoreSwatchHighlights();
+  renderBouquet();
+});
 </script>
 {% endblock %}
